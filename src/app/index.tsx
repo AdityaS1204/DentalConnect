@@ -1,5 +1,5 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+﻿import * as Device from 'expo-device';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedIcon } from '@/components/animated-icon';
@@ -35,8 +35,13 @@ export default function HomeScreen() {
         <ThemedView style={styles.heroSection}>
           <AnimatedIcon />
           <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
+            DentalConnect
           </ThemedText>
+          <View className="px-4 py-2 rounded-full bg-cyan-500/10 border border-cyan-500/30">
+            <ThemedText className="text-cyan-500 font-semibold text-sm">
+              Expo Router + NativeWind Active
+            </ThemedText>
+          </View>
         </ThemedView>
 
         <ThemedText type="code" style={styles.code}>
