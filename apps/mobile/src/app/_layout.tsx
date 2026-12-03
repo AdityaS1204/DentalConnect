@@ -20,22 +20,52 @@ function SplashScreenController() {
   return null;
 }
 
+/**
+ * Role- and verification-aware navigator. Unverified users can only reach the
+ * pending screen; verified users reach their role dashboard. Enforced here in
+ * the UI; server-side RLS enforcement of the same rules lands in later
+ * increments.
+ */
+function RootNavigator() {
+  const { session, profile } = useSession();
+  const authed = !!session;
+  const verified = profile?.status === 'verified';
+  const role = profile?.role;
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Brand.bg },
+        animation: 'slide_from_right',
+      }}>
+      <Stack.Protected guard={!authed}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+
+      <Stack.Protected guard={authed && !verified}>
+        <Stack.Screen name="(pending)" />
+      </Stack.Protected>
+
+      <Stack.Protected guard={authed && verified && role === 'clinic'}>
+        <Stack.Screen name="(clinic)" />
+      </Stack.Protected>
+
+      <Stack.Protected guard={authed && verified && role === 'consultant'}>
+        <Stack.Screen name="(consultant)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
 export default function RootLayout() {
   return (
     <SessionProvider>
       <ThemeProvider value={DarkTheme}>
         <StatusBar style="light" />
         <SplashScreenController />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Brand.bg },
-            animation: 'slide_from_right',
-          }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="auth/clinic" />
-          <Stack.Screen name="auth/consultant" />
-        </Stack>
+        <RootNavigator />
       </ThemeProvider>
     </SessionProvider>
   );

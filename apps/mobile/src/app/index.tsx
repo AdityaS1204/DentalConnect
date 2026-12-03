@@ -48,17 +48,11 @@ export default function WelcomeScreen() {
   }, []);
 
   const handleRoleSelect = (role: 'clinic' | 'consultant') => {
-    if (role === 'clinic') {
-      router.push({
-        pathname: '/auth/clinic',
-        params: { mode: authMode },
-      });
-    } else {
-      router.push({
-        pathname: '/auth/consultant',
-        params: { mode: authMode },
-      });
+    if (authMode === 'login') {
+      router.push('/login');
+      return;
     }
+    router.push(role === 'clinic' ? '/clinic-register' : '/consultant-register');
   };
 
   const currentSlide = SLIDES[activeSlide];
