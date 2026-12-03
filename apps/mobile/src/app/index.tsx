@@ -1,3 +1,6 @@
+import { HospitalIcon } from '@solar-icons/react-native/bold/hospital';
+import { StethoscopeIcon } from '@solar-icons/react-native/bold/stethoscope';
+import { ArrowRightIcon } from '@solar-icons/react-native/linear/arrow-right';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,14 +9,13 @@ import {
   Dimensions,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const SLIDES = [
   {
@@ -169,8 +171,7 @@ export default function WelcomeScreen() {
               ]}>
               <View style={styles.roleCardLeft}>
                 <View style={[styles.roleIconBadge, styles.clinicIconBadge]}>
-                  {/* Clinic Building Icon */}
-                  <Text style={styles.roleEmoji}>🏥</Text>
+                  <HospitalIcon size={22} color="#38bdf8" />
                 </View>
                 <View style={styles.roleTextContainer}>
                   <Text style={styles.roleTitle}>
@@ -182,7 +183,7 @@ export default function WelcomeScreen() {
                 </View>
               </View>
               <View style={[styles.arrowBadge, styles.clinicArrowBadge]}>
-                <Text style={styles.arrowText}>→</Text>
+                <ArrowRightIcon size={16} color="#ffffff" />
               </View>
             </Pressable>
 
@@ -196,8 +197,7 @@ export default function WelcomeScreen() {
               ]}>
               <View style={styles.roleCardLeft}>
                 <View style={[styles.roleIconBadge, styles.consultantIconBadge]}>
-                  {/* Doctor/Specialist Icon */}
-                  <Text style={styles.roleEmoji}>👨‍⚕️</Text>
+                  <StethoscopeIcon size={22} color="#34d399" />
                 </View>
                 <View style={styles.roleTextContainer}>
                   <Text style={styles.roleTitle}>
@@ -209,7 +209,7 @@ export default function WelcomeScreen() {
                 </View>
               </View>
               <View style={[styles.arrowBadge, styles.consultantArrowBadge]}>
-                <Text style={styles.arrowText}>→</Text>
+                <ArrowRightIcon size={16} color="#ffffff" />
               </View>
             </Pressable>
           </View>
@@ -509,9 +509,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(52, 211, 153, 0.3)',
   },
-  roleEmoji: {
-    fontSize: 22,
-  },
   roleTextContainer: {
     flex: 1,
   },
@@ -537,11 +534,6 @@ const styles = StyleSheet.create({
   },
   consultantArrowBadge: {
     backgroundColor: 'rgba(52, 211, 153, 0.15)',
-  },
-  arrowText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '700',
   },
   socialRow: {
     flexDirection: 'row',

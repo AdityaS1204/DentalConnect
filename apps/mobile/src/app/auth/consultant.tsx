@@ -1,3 +1,4 @@
+import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
@@ -13,7 +14,8 @@ export default function ConsultantAuthScreen() {
       <StatusBar style="light" />
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>‹ Back</Text>
+          <AltArrowLeftIcon size={18} color="#34d399" />
+          <Text style={styles.backText}>Back</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Specialist Consultant</Text>
         <View style={styles.placeholder} />
@@ -72,6 +74,9 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
     paddingVertical: 6,
     paddingHorizontal: 8,
   },

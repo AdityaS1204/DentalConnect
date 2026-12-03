@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@dc/shared": "workspace:*",
     "@expo/ui": "~58.0.29",
     "@solar-icons/react-native": "^2.8.0",
     "expo": "~58.0.26",
@@ -14,6 +15,7 @@
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.32",
     "expo-splash-screen": "~58.0.14",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
