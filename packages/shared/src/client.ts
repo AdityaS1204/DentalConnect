@@ -6,6 +6,7 @@ import {
 import type { Database } from './types/database';
 
 export type DentalConnectClient = SupabaseClient<Database>;
+export type { SupportedStorage, Session, User } from '@supabase/supabase-js';
 
 export interface CreateClientOptions {
   url: string;

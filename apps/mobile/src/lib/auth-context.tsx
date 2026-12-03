@@ -1,0 +1,109 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import {
+  getSessionProfile,
+  signIn as signInData,
+  signOut as signOutData,
+  type LoginInput,
+  type ProfileRow,
+  type Session,
+} from '@dc/shared';
+import { isSupabaseConfigured, supabase } from './supabase';
+
+interface SessionContextValue {
+  session: Session | null;
+  profile: ProfileRow | null;
+  /** True until the initial session + profile load settles. */
+  isLoading: boolean;
+  /** False when Supabase env vars are missing (pre-provisioning). */
+  isConfigured: boolean;
+  signIn: (input: LoginInput) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const SessionContext = createContext<SessionContextValue | undefined>(undefined);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<ProfileRow | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const loadProfile = useCallback(async () => {
+    if (!supabase) {
+      setProfile(null);
+      return;
+    }
+    try {
+      setProfile(await getSessionProfile(supabase));
+    } catch (error) {
+      console.warn('[auth] failed to load profile', error);
+      setProfile(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) {
+      setIsLoading(false);
+      return;
+    }
+    let active = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      if (data.session) await loadProfile();
+      setIsLoading(false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession) {
+        await loadProfile();
+      } else {
+        setProfile(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  const signIn = useCallback(async (input: LoginInput) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    await signInData(supabase, input);
+    // session + profile update via onAuthStateChange above.
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await signOutData(supabase);
+  }, []);
+
+  const value: SessionContextValue = {
+    session,
+    profile,
+    isLoading,
+    isConfigured: isSupabaseConfigured,
+    signIn,
+    signOut,
+    refreshProfile: loadProfile,
+  };
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionContextValue {
+  const ctx = useContext(SessionContext);
+  if (!ctx) {
+    throw new Error('useSession must be used within a <SessionProvider>');
+  }
+  return ctx;
+}
