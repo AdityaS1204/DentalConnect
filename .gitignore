@@ -32,6 +32,7 @@ yarn-error.*
 
 # local env files
 .env*.local
+apps/*/.env.local
 
 # typescript
 *.tsbuildinfo
@@ -41,3 +42,17 @@ example
 # generated native folders
 /ios
 /android
+
+# monorepo / turbo
+.turbo/
+**/coverage/
+dist/
+
+# project docs & scratch (not committed)
+dental_connect_prd.md
+/docs/planning/
+*.scratch.sql
+
+# supabase local artifacts (migrations ARE committed)
+supabase/.branches/
+supabase/.temp/

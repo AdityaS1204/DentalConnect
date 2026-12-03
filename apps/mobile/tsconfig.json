@@ -8,6 +8,18 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "@dc/shared": [
+        "../../packages/shared/src"
+      ],
+      "@dc/shared/*": [
+        "../../packages/shared/src/*"
+      ],
+      "@dc/ui": [
+        "../../packages/ui/src"
+      ],
+      "@dc/ui/*": [
+        "../../packages/ui/src/*"
       ]
     }
   },
