@@ -11,7 +11,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "types": []
+    "types": ["jest"]
   },
   "include": ["src/**/*.ts"]
 }

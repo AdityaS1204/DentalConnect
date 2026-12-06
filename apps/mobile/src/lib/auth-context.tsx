@@ -32,7 +32,8 @@ const SessionContext = createContext<SessionContextValue | undefined>(undefined)
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Start "loaded" when Supabase isn't configured — there is no session to wait for.
+  const [isLoading, setIsLoading] = useState(() => supabase != null);
 
   const loadProfile = useCallback(async () => {
     if (!supabase) {
@@ -49,7 +50,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!supabase) {
-      setIsLoading(false);
       return;
     }
     let active = true;
