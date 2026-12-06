@@ -4,6 +4,9 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@dc/shared": "workspace:*",
+    "@expo-google-fonts/instrument-sans": "^0.4.2",
+    "@expo-google-fonts/outfit": "^0.4.3",
+    "@expo-google-fonts/spline-sans-mono": "^0.4.2",
     "@expo/ui": "~58.0.29",
     "@hookform/resolvers": "^7.0.10",
     "@solar-icons/react-native": "^2.8.0",

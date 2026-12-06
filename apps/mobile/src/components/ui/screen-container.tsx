@@ -8,14 +8,14 @@ export interface ScreenContainerProps {
   className?: string;
 }
 
-/** Dark, safe-area screen wrapper used across auth and dashboard screens. */
+/** Light (Material 3) safe-area screen wrapper used across auth and dashboard screens. */
 export function ScreenContainer({
   children,
   edges = ['top', 'bottom'],
   className,
 }: ScreenContainerProps) {
   return (
-    <View className="flex-1 bg-brand-bg">
+    <View className="flex-1 bg-light-surface">
       <SafeAreaView edges={edges} className={`flex-1 ${className ?? ''}`}>
         {children}
       </SafeAreaView>

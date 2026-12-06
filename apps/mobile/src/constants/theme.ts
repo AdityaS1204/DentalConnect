@@ -31,19 +31,20 @@ export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
  * matching NativeWind `brand-*` colors in tailwind.config.js) instead of
  * hardcoding hex values. Clinic = royal/sky blue, Consultant = emerald.
  */
+// Material 3 light palette from the Stitch design (source of truth).
 export const Brand = {
-  bg: '#050811',
-  surface: 'rgba(15,23,42,0.85)',
-  surfaceBorder: 'rgba(255,255,255,0.08)',
-  primary: '#2563eb',
-  clinic: '#38bdf8',
-  consultant: '#34d399',
-  accent: '#a855f7', // live requests (later)
-  success: '#34d399',
-  warning: '#f59e0b',
-  danger: '#ef4444',
-  text: '#ffffff',
-  textMuted: '#94a3b8',
+  bg: '#F6FBF3', // light-surface
+  surface: '#FFFFFF', // surface-container-lowest (cards)
+  surfaceBorder: '#BECABE', // outline-variant
+  primary: '#006A3B', // light-primary (green)
+  clinic: '#006A3B',
+  consultant: '#268451', // primary-container
+  accent: '#D97707',
+  success: '#166534',
+  warning: '#92400E',
+  danger: '#BA1A1A', // light-error
+  text: '#181D19', // light-on-surface
+  textMuted: '#3F4941', // light-on-surface-variant
 } as const;
 
 export const Fonts = Platform.select({

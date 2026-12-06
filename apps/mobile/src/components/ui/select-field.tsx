@@ -12,7 +12,7 @@ export interface SelectFieldProps {
   required?: boolean;
 }
 
-/** Labelled dropdown backed by a bottom-sheet modal. */
+/** Labelled dropdown backed by a bottom-sheet modal (Material 3, light). */
 export function SelectField({
   label,
   value,
@@ -23,35 +23,38 @@ export function SelectField({
   required,
 }: SelectFieldProps) {
   const [open, setOpen] = useState(false);
-  const borderClass = error ? 'border-brand-danger' : 'border-brand-border';
+  const borderClass = error ? 'border-light-error' : 'border-light-outline-variant';
 
   return (
-    <View className="gap-1.5">
-      <Text className="text-[13px] font-semibold text-brand-muted">
+    <View className="gap-gutter-xs">
+      <Text className="font-label text-label-md text-light-on-surface">
         {label}
-        {required ? <Text className="text-brand-danger"> *</Text> : null}
+        {required ? <Text className="text-light-error"> *</Text> : null}
       </Text>
 
       <Pressable
         accessibilityRole="button"
         onPress={() => setOpen(true)}
-        className={`flex-row items-center justify-between rounded-xl border ${borderClass} bg-brand-surface px-4 py-3 active:opacity-90`}>
-        <Text className={`text-[15px] ${value ? 'text-brand-text' : 'text-[#64748b]'}`}>
+        className={`flex-row items-center justify-between rounded-md border ${borderClass} bg-light-surface-container-lowest px-gutter-lg py-gutter-md active:opacity-90`}>
+        <Text
+          className={`font-body text-body-md ${value ? 'text-light-on-surface' : 'text-[#6F7A70]'}`}>
           {value ?? placeholder}
         </Text>
-        <AltArrowDownIcon size={18} color="#94a3b8" />
+        <AltArrowDownIcon size={18} color="#3F4941" />
       </Pressable>
 
-      {error ? <Text className="text-xs text-brand-danger">{error}</Text> : null}
+      {error ? <Text className="font-body text-body-sm text-light-error">{error}</Text> : null}
 
       <Modal
         visible={open}
         transparent
         animationType="slide"
         onRequestClose={() => setOpen(false)}>
-        <Pressable className="flex-1 bg-black/60" onPress={() => setOpen(false)} />
-        <View className="absolute bottom-0 left-0 right-0 max-h-[70%] rounded-t-3xl border-t border-brand-border bg-[#0b1220] px-4 pb-8 pt-4">
-          <Text className="mb-3 text-center text-[15px] font-bold text-brand-text">{label}</Text>
+        <Pressable className="flex-1 bg-black/40" onPress={() => setOpen(false)} />
+        <View className="absolute bottom-0 left-0 right-0 max-h-[70%] rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg pb-8 pt-gutter-lg">
+          <Text className="mb-gutter-md text-center font-title text-title-md text-light-on-surface">
+            {label}
+          </Text>
           <FlatList
             data={options as string[]}
             keyExtractor={(item) => item}
@@ -61,10 +64,10 @@ export function SelectField({
                   onValueChange(item);
                   setOpen(false);
                 }}
-                className="rounded-xl px-4 py-3 active:bg-white/5">
+                className="rounded-md px-gutter-lg py-gutter-md active:bg-light-surface-container-low">
                 <Text
-                  className={`text-[15px] ${
-                    item === value ? 'font-semibold text-brand-primary' : 'text-brand-text'
+                  className={`font-body text-body-md ${
+                    item === value ? 'font-label text-light-primary' : 'text-light-on-surface'
                   }`}>
                   {item}
                 </Text>

@@ -10,16 +10,16 @@ export interface StepProgressProps {
 
 export function StepProgress({ step, total, title }: StepProgressProps) {
   return (
-    <View className="gap-2">
-      <View className="flex-row gap-1.5">
+    <View className="gap-gutter-sm">
+      <View className="flex-row gap-gutter-xs">
         {Array.from({ length: total }).map((_, i) => (
           <View
             key={i}
-            className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-brand-primary' : 'bg-brand-border'}`}
+            className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-light-primary' : 'bg-light-outline-variant'}`}
           />
         ))}
       </View>
-      <Text className="text-xs font-semibold text-brand-muted">
+      <Text className="font-label text-label-sm text-light-on-surface-variant">
         Step {step + 1} of {total}
         {title ? ` · ${title}` : ''}
       </Text>

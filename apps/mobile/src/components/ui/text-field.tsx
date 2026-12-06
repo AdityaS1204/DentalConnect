@@ -8,8 +8,8 @@ export interface TextFieldProps extends TextInputProps {
 }
 
 /**
- * Labelled text input with focus + error states. Controlled: pass value /
- * onChangeText (wire to react-hook-form's Controller for validation).
+ * Labelled text input with focus + error states (Material 3, light). Controlled:
+ * pass value / onChangeText (wire to react-hook-form's Controller for validation).
  */
 export function TextField({
   label,
@@ -17,24 +17,29 @@ export function TextField({
   required,
   onFocus,
   onBlur,
+  multiline,
   ...props
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const borderClass = error
-    ? 'border-brand-danger'
+    ? 'border-light-error'
     : focused
-      ? 'border-brand-primary'
-      : 'border-brand-border';
+      ? 'border-light-primary'
+      : 'border-light-outline-variant';
 
   return (
-    <View className="gap-1.5">
-      <Text className="text-[13px] font-semibold text-brand-muted">
+    <View className="gap-gutter-xs">
+      <Text className="font-label text-label-md text-light-on-surface">
         {label}
-        {required ? <Text className="text-brand-danger"> *</Text> : null}
+        {required ? <Text className="text-light-error"> *</Text> : null}
       </Text>
       <TextInput
-        placeholderTextColor="#64748b"
-        className={`rounded-xl border ${borderClass} bg-brand-surface px-4 py-3 text-[15px] text-brand-text`}
+        placeholderTextColor="#6F7A70"
+        multiline={multiline}
+        className={`rounded-md border ${borderClass} bg-light-surface-container-lowest px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface ${
+          multiline ? 'min-h-[72px]' : ''
+        }`}
+        style={multiline ? { textAlignVertical: 'top' } : undefined}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
@@ -45,7 +50,7 @@ export function TextField({
         }}
         {...props}
       />
-      {error ? <Text className="text-xs text-brand-danger">{error}</Text> : null}
+      {error ? <Text className="font-body text-body-sm text-light-error">{error}</Text> : null}
     </View>
   );
 }

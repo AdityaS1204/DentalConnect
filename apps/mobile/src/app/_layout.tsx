@@ -1,5 +1,14 @@
 import '../global.css';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import {
+  InstrumentSans_400Regular,
+  InstrumentSans_500Medium,
+  InstrumentSans_600SemiBold,
+  InstrumentSans_700Bold,
+} from '@expo-google-fonts/instrument-sans';
+import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
+import { SplineSansMono_500Medium } from '@expo-google-fonts/spline-sans-mono';
+import { useFonts } from 'expo-font';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
@@ -8,14 +17,14 @@ import { SessionProvider, useSession } from '@/lib/auth-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-/** Holds the splash screen until the initial auth/session load settles. */
-function SplashScreenController() {
+/** Holds the splash screen until fonts load and the auth/session load settles. */
+function SplashScreenController({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { isLoading } = useSession();
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && fontsLoaded) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [isLoading]);
+  }, [isLoading, fontsLoaded]);
   return null;
 }
 
@@ -59,11 +68,21 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    InstrumentSans_400Regular,
+    InstrumentSans_500Medium,
+    InstrumentSans_600SemiBold,
+    InstrumentSans_700Bold,
+    SplineSansMono_500Medium,
+  });
+
   return (
     <SessionProvider>
-      <ThemeProvider value={DarkTheme}>
-        <StatusBar style="light" />
-        <SplashScreenController />
+      <ThemeProvider value={DefaultTheme}>
+        <StatusBar style="dark" />
+        <SplashScreenController fontsLoaded={fontsLoaded} />
         <RootNavigator />
       </ThemeProvider>
     </SessionProvider>
