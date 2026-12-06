@@ -16,6 +16,7 @@ import {
   ScreenContainer,
   SelectField,
   TextField,
+  UseCurrentLocationButton,
 } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
@@ -25,6 +26,7 @@ export default function ClinicRegisterScreen() {
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ClinicRegistration>({
     resolver: zodResolver(clinicRegistrationSchema),
@@ -206,6 +208,14 @@ export default function ClinicRegisterScreen() {
           {/* Section: Location */}
           <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
             <Text className="font-headline text-title-md text-light-on-surface">Location</Text>
+            <UseCurrentLocationButton
+              onResolved={(fields) => {
+                if (fields.address) setValue('address', fields.address, { shouldValidate: true });
+                if (fields.city) setValue('city', fields.city, { shouldValidate: true });
+                if (fields.state) setValue('state', fields.state, { shouldValidate: true });
+                if (fields.pin) setValue('pin', fields.pin, { shouldValidate: true });
+              }}
+            />
             <Controller
               control={control}
               name="address"

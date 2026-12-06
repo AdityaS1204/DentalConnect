@@ -15,6 +15,7 @@ import {
   ScreenContainer,
   SelectField,
   TextField,
+  UseCurrentLocationButton,
 } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
@@ -26,6 +27,7 @@ export default function ConsultantRegisterScreen() {
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ConsultantRegistration>({
     resolver: zodResolver(consultantRegistrationSchema),
@@ -183,6 +185,12 @@ export default function ConsultantRegisterScreen() {
                   placeholder="e.g. Dr. Rahul Mehta"
                 />
               )}
+            />
+            <UseCurrentLocationButton
+              label="Detect my base city"
+              onResolved={(fields) => {
+                if (fields.city) setValue('currentCity', fields.city, { shouldValidate: true });
+              }}
             />
             <Controller
               control={control}
