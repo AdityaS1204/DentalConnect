@@ -15,27 +15,16 @@ import {
   FormError,
   ScreenContainer,
   SelectField,
-  StepProgress,
   TextField,
 } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
-const STEP_FIELDS: (keyof ClinicRegistration)[][] = [
-  ['email', 'mobile', 'password', 'confirmPassword'],
-  ['clinicName', 'ownerDentistName', 'address', 'city', 'state', 'pin'],
-  [],
-];
-const STEP_TITLES = ['Account', 'Clinic details', 'Review'];
-
 export default function ClinicRegisterScreen() {
-  const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     control,
     handleSubmit,
-    trigger,
-    getValues,
     formState: { errors, isSubmitting },
   } = useForm<ClinicRegistration>({
     resolver: zodResolver(clinicRegistrationSchema),
@@ -54,13 +43,6 @@ export default function ClinicRegisterScreen() {
     },
   });
 
-  const goBack = () => (step === 0 ? router.back() : setStep((s) => s - 1));
-
-  const goNext = async () => {
-    const valid = await trigger(STEP_FIELDS[step]);
-    if (valid) setStep((s) => s + 1);
-  };
-
   const onSubmit = async (values: ClinicRegistration) => {
     setSubmitError(null);
     if (!supabase) {
@@ -69,8 +51,7 @@ export default function ClinicRegisterScreen() {
     }
     try {
       await signUpWithProfile(supabase, { role: 'clinic', ...values });
-      // Root layout gating redirects to the pending-verification screen once the
-      // session + profile load.
+      // Root layout gating redirects to the pending-verification screen.
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
     }
@@ -81,227 +62,230 @@ export default function ClinicRegisterScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1">
-        <View className="flex-row items-center gap-3 px-5 py-3">
-          <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button">
-            <AltArrowLeftIcon size={24} color="#38bdf8" />
-          </Pressable>
-          <Text className="text-base font-bold text-brand-text">Register Your Clinic</Text>
+        {/* Contextual header */}
+        <View className="flex-row items-center justify-between border-b border-light-outline-variant/40 px-page-margin pb-gutter-md pt-gutter-lg">
+          <View className="flex-1 flex-row items-center gap-gutter-md">
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={10}
+              accessibilityRole="button"
+              className="h-10 w-10 items-center justify-center rounded-full border border-light-outline-variant/60 bg-light-surface-container-lowest">
+              <AltArrowLeftIcon size={22} color="#181D19" />
+            </Pressable>
+            <View className="flex-1">
+              <Text className="font-headline text-headline-md text-light-on-surface">
+                Clinic Onboarding
+              </Text>
+              <Text className="font-body text-body-sm text-light-on-surface-variant">
+                Set up your practice profile
+              </Text>
+            </View>
+          </View>
+          <View className="rounded-full bg-light-primary-soft px-2.5 py-1">
+            <Text className="font-label text-label-sm text-light-on-primary-soft">Clinic</Text>
+          </View>
         </View>
 
         <ScrollView
-          className="flex-1 px-5"
-          contentContainerClassName="gap-5 pb-10"
+          className="flex-1 px-page-margin"
+          contentContainerClassName="gap-section py-section"
           keyboardShouldPersistTaps="handled">
-          <StepProgress step={step} total={STEP_TITLES.length} title={STEP_TITLES[step]} />
           <FormError message={submitError} />
 
-          {step === 0 && (
-            <View className="gap-4">
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Email address"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.email?.message}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    placeholder="clinic@example.com"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="mobile"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Mobile number"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.mobile?.message}
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    placeholder="10-digit mobile"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="password"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Password"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.password?.message}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    placeholder="At least 8 characters"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="confirmPassword"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Confirm password"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.confirmPassword?.message}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    placeholder="Re-enter password"
-                  />
-                )}
-              />
-            </View>
-          )}
-
-          {step === 1 && (
-            <View className="gap-4">
-              <Controller
-                control={control}
-                name="clinicName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Clinic name"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.clinicName?.message}
-                    placeholder="e.g. Smile Dental Care"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="ownerDentistName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Owner / primary dentist"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.ownerDentistName?.message}
-                    placeholder="Dr. Full Name"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="address"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Clinic address"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.address?.message}
-                    placeholder="Street, area"
-                    multiline
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="city"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="City"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.city?.message}
-                    placeholder="City"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="state"
-                render={({ field: { onChange, value } }) => (
-                  <SelectField
-                    label="State"
-                    required
-                    value={value}
-                    options={INDIAN_STATES}
-                    onValueChange={onChange}
-                    error={errors.state?.message}
-                    placeholder="Select state"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="pin"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="PIN code"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.pin?.message}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    placeholder="6-digit PIN"
-                  />
-                )}
-              />
-            </View>
-          )}
-
-          {step === 2 && (
-            <View className="gap-3 rounded-2xl border border-brand-border bg-brand-surface p-4">
-              <Text className="text-[15px] font-bold text-brand-text">Review</Text>
-              {(
-                [
-                  ['Clinic', getValues('clinicName')],
-                  ['Owner', getValues('ownerDentistName')],
-                  ['Email', getValues('email')],
-                  ['Mobile', getValues('mobile')],
-                  ['Address', `${getValues('address')}, ${getValues('city')}, ${getValues('state')} ${getValues('pin')}`],
-                ] as const
-              ).map(([k, v]) => (
-                <View key={k} className="flex-row justify-between gap-4">
-                  <Text className="text-[13px] text-brand-muted">{k}</Text>
-                  <Text className="flex-1 text-right text-[13px] text-brand-text">{v}</Text>
-                </View>
-              ))}
-              <Text className="mt-1 text-xs text-brand-muted">
-                Your account will be submitted for verification by our team before you can
-                contact specialists.
-              </Text>
-            </View>
-          )}
-
-          {step < 2 ? (
-            <Button label="Continue" variant="clinic" onPress={goNext} />
-          ) : (
-            <Button
-              label="Create account"
-              variant="clinic"
-              loading={isSubmitting}
-              onPress={() => void handleSubmit(onSubmit)()}
+          {/* Section: Account */}
+          <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">Account</Text>
+            <Controller
+              control={control}
+              name="email"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Email address"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.email?.message}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  placeholder="clinic@example.in"
+                />
+              )}
             />
-          )}
+            <Controller
+              control={control}
+              name="mobile"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Clinic contact number"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.mobile?.message}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  placeholder="10-digit mobile"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Password"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.password?.message}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  placeholder="At least 8 characters"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="confirmPassword"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Confirm password"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.confirmPassword?.message}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  placeholder="Re-enter password"
+                />
+              )}
+            />
+          </View>
+
+          {/* Section: Practice details */}
+          <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">
+              Practice details
+            </Text>
+            <Controller
+              control={control}
+              name="clinicName"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Clinic name"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.clinicName?.message}
+                  placeholder="e.g. Advance Dental Clinic"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="ownerDentistName"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Primary dentist / owner"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.ownerDentistName?.message}
+                  placeholder="Dr. Full Name"
+                />
+              )}
+            />
+          </View>
+
+          {/* Section: Location */}
+          <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">Location</Text>
+            <Controller
+              control={control}
+              name="address"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Clinic address"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.address?.message}
+                  placeholder="Street, landmark, area"
+                  multiline
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="city"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="City"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.city?.message}
+                  placeholder="City"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="state"
+              render={({ field: { onChange, value } }) => (
+                <SelectField
+                  label="State"
+                  required
+                  value={value}
+                  options={INDIAN_STATES}
+                  onValueChange={onChange}
+                  error={errors.state?.message}
+                  placeholder="Select state"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="pin"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="PIN code"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.pin?.message}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholder="6-digit PIN"
+                />
+              )}
+            />
+          </View>
+
+          <Text className="px-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+            Your account will be submitted for verification by our team before you can contact
+            specialists.
+          </Text>
         </ScrollView>
+
+        {/* Sticky CTA */}
+        <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
+          <Button
+            label="Complete clinic setup"
+            variant="clinic"
+            loading={isSubmitting}
+            onPress={() => void handleSubmit(onSubmit)()}
+          />
+        </View>
       </KeyboardAvoidingView>
     </ScreenContainer>
   );

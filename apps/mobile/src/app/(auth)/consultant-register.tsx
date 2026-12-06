@@ -14,28 +14,18 @@ import {
   FormError,
   ScreenContainer,
   SelectField,
-  StepProgress,
   TextField,
 } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
-const STEP_FIELDS: (keyof ConsultantRegistration)[][] = [
-  ['email', 'mobile', 'password', 'confirmPassword'],
-  ['fullName', 'currentCity', 'dob', 'gender'],
-  [],
-];
-const STEP_TITLES = ['Account', 'About you', 'Review'];
 const GENDER_OPTIONS = ['male', 'female', 'other', 'prefer_not_to_say'] as const;
 
 export default function ConsultantRegisterScreen() {
-  const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     control,
     handleSubmit,
-    trigger,
-    getValues,
     formState: { errors, isSubmitting },
   } = useForm<ConsultantRegistration>({
     resolver: zodResolver(consultantRegistrationSchema),
@@ -51,13 +41,6 @@ export default function ConsultantRegisterScreen() {
       currentCity: '',
     },
   });
-
-  const goBack = () => (step === 0 ? router.back() : setStep((s) => s - 1));
-
-  const goNext = async () => {
-    const valid = await trigger(STEP_FIELDS[step]);
-    if (valid) setStep((s) => s + 1);
-  };
 
   const onSubmit = async (values: ConsultantRegistration) => {
     setSubmitError(null);
@@ -77,191 +60,189 @@ export default function ConsultantRegisterScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1">
-        <View className="flex-row items-center gap-3 px-5 py-3">
-          <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button">
-            <AltArrowLeftIcon size={24} color="#34d399" />
-          </Pressable>
-          <Text className="text-base font-bold text-brand-text">Register as Consultant</Text>
+        {/* Contextual header */}
+        <View className="flex-row items-center justify-between border-b border-light-outline-variant/40 px-page-margin pb-gutter-md pt-gutter-lg">
+          <View className="flex-1 flex-row items-center gap-gutter-md">
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={10}
+              accessibilityRole="button"
+              className="h-10 w-10 items-center justify-center rounded-full border border-light-outline-variant/60 bg-light-surface-container-lowest">
+              <AltArrowLeftIcon size={22} color="#181D19" />
+            </Pressable>
+            <View className="flex-1">
+              <Text className="font-headline text-headline-md text-light-on-surface">
+                Specialist Onboarding
+              </Text>
+              <Text className="font-body text-body-sm text-light-on-surface-variant">
+                Credentials &amp; consultation preferences
+              </Text>
+            </View>
+          </View>
+          <View className="rounded-full bg-light-primary-soft px-2.5 py-1">
+            <Text className="font-label text-label-sm text-light-on-primary-soft">Specialist</Text>
+          </View>
         </View>
 
         <ScrollView
-          className="flex-1 px-5"
-          contentContainerClassName="gap-5 pb-10"
+          className="flex-1 px-page-margin"
+          contentContainerClassName="gap-section py-section"
           keyboardShouldPersistTaps="handled">
-          <StepProgress step={step} total={STEP_TITLES.length} title={STEP_TITLES[step]} />
           <FormError message={submitError} />
 
-          {step === 0 && (
-            <View className="gap-4">
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Email address"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.email?.message}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="mobile"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Mobile number"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.mobile?.message}
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    placeholder="10-digit mobile"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="password"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Password"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.password?.message}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    placeholder="At least 8 characters"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="confirmPassword"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Confirm password"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.confirmPassword?.message}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    placeholder="Re-enter password"
-                  />
-                )}
-              />
-            </View>
-          )}
-
-          {step === 1 && (
-            <View className="gap-4">
-              <Controller
-                control={control}
-                name="fullName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Full name"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.fullName?.message}
-                    placeholder="Dr. Full Name"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="currentCity"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Current city"
-                    required
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.currentCity?.message}
-                    placeholder="City you practice in"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="dob"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Date of birth (optional)"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.dob?.message}
-                    placeholder="YYYY-MM-DD"
-                  />
-                )}
-              />
-              <Controller
-                control={control}
-                name="gender"
-                render={({ field: { onChange, value } }) => (
-                  <SelectField
-                    label="Gender (optional)"
-                    value={value}
-                    options={GENDER_OPTIONS}
-                    onValueChange={onChange}
-                    error={errors.gender?.message}
-                    placeholder="Select gender"
-                  />
-                )}
-              />
-            </View>
-          )}
-
-          {step === 2 && (
-            <View className="gap-3 rounded-2xl border border-brand-border bg-brand-surface p-4">
-              <Text className="text-[15px] font-bold text-brand-text">Review</Text>
-              {(
-                [
-                  ['Name', getValues('fullName')],
-                  ['Email', getValues('email')],
-                  ['Mobile', getValues('mobile')],
-                  ['City', getValues('currentCity')],
-                ] as const
-              ).map(([k, v]) => (
-                <View key={k} className="flex-row justify-between gap-4">
-                  <Text className="text-[13px] text-brand-muted">{k}</Text>
-                  <Text className="flex-1 text-right text-[13px] text-brand-text">{v}</Text>
-                </View>
-              ))}
-              <Text className="mt-1 text-xs text-brand-muted">
-                Your credentials will be reviewed by our team before you can access live
-                requests.
-              </Text>
-            </View>
-          )}
-
-          {step < 2 ? (
-            <Button label="Continue" variant="consultant" onPress={goNext} />
-          ) : (
-            <Button
-              label="Create account"
-              variant="consultant"
-              loading={isSubmitting}
-              onPress={() => void handleSubmit(onSubmit)()}
+          {/* Section: Account */}
+          <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">Account</Text>
+            <Controller
+              control={control}
+              name="email"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Email address"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.email?.message}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  placeholder="you@example.in"
+                />
+              )}
             />
-          )}
+            <Controller
+              control={control}
+              name="mobile"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Mobile number"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.mobile?.message}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  placeholder="10-digit mobile"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Password"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.password?.message}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  placeholder="At least 8 characters"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="confirmPassword"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Confirm password"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.confirmPassword?.message}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  placeholder="Re-enter password"
+                />
+              )}
+            />
+          </View>
+
+          {/* Section: Professional identity */}
+          <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">
+              Professional identity
+            </Text>
+            <Controller
+              control={control}
+              name="fullName"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Full name"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.fullName?.message}
+                  placeholder="e.g. Dr. Rahul Mehta"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="currentCity"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Base city"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.currentCity?.message}
+                  placeholder="City you practice in"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="dob"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Date of birth (optional)"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.dob?.message}
+                  placeholder="YYYY-MM-DD"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="gender"
+              render={({ field: { onChange, value } }) => (
+                <SelectField
+                  label="Gender (optional)"
+                  value={value}
+                  options={GENDER_OPTIONS}
+                  onValueChange={onChange}
+                  error={errors.gender?.message}
+                  placeholder="Select gender"
+                />
+              )}
+            />
+          </View>
+
+          <Text className="px-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+            Your credentials will be reviewed by our team before you can access live requests.
+          </Text>
         </ScrollView>
+
+        {/* Sticky CTA */}
+        <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
+          <Button
+            label="Submit for verification"
+            variant="consultant"
+            loading={isSubmitting}
+            onPress={() => void handleSubmit(onSubmit)()}
+          />
+        </View>
       </KeyboardAvoidingView>
     </ScreenContainer>
   );

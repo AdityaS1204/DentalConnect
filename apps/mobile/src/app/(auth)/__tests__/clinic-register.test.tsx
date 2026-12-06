@@ -12,21 +12,18 @@ jest.mock('expo-router', () => ({
 jest.mock('@/lib/supabase', () => ({ supabase: null, isSupabaseConfigured: false }));
 
 describe('ClinicRegisterScreen', () => {
-  it('shows a validation error and stays on step 1 when email is invalid', async () => {
+  it('surfaces a field validation error when submitting an invalid email', async () => {
     const { getByText, getByPlaceholderText } = await render(<ClinicRegisterScreen />);
-    expect(getByText(/Step 1 of 3/)).toBeTruthy();
 
     await act(async () => {
-      fireEvent.changeText(getByPlaceholderText('clinic@example.com'), 'not-an-email');
+      fireEvent.changeText(getByPlaceholderText('clinic@example.in'), 'not-an-email');
     });
     await act(async () => {
-      fireEvent.press(getByText('Continue'));
+      fireEvent.press(getByText('Complete clinic setup'));
     });
 
     await waitFor(() => {
       expect(getByText('Enter a valid email address')).toBeTruthy();
     });
-    // Did not advance to step 2.
-    expect(getByText(/Step 1 of 3/)).toBeTruthy();
   });
 });
