@@ -1,5 +1,6 @@
 import {
   AVATARS_BUCKET,
+  AVATAR_MAX_BYTES,
   getMyClinicProfile,
   getMyConsultantProfile,
   updateMyClinicProfile,
@@ -142,6 +143,21 @@ describe('uploadMyAvatar', () => {
     ).rejects.toThrow('could not be read');
     expect(calls.uploads).toHaveLength(0);
     expect(calls.updates).toHaveLength(0);
+  });
+
+  it('accepts a photo of exactly 6 MB', async () => {
+    const { client, calls } = makeClient();
+    await uploadMyAvatar(client, { body: new ArrayBuffer(AVATAR_MAX_BYTES), contentType: 'image/jpeg' });
+    expect(AVATAR_MAX_BYTES).toBe(6 * 1024 * 1024);
+    expect(calls.uploads).toHaveLength(1);
+  });
+
+  it('rejects a photo over 6 MB before uploading', async () => {
+    const { client, calls } = makeClient();
+    await expect(
+      uploadMyAvatar(client, { body: new ArrayBuffer(AVATAR_MAX_BYTES + 1), contentType: 'image/jpeg' }),
+    ).rejects.toThrow('6 MB');
+    expect(calls.uploads).toHaveLength(0);
   });
 
   it('rejects unsupported image types before uploading', async () => {

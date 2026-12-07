@@ -6,6 +6,8 @@ import type { ClinicProfileRow, ConsultantProfileRow, ProfileRow } from '../type
 export const AVATARS_BUCKET = 'avatars';
 export const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const MIN_AVATAR_BYTES = 256;
+/** Max profile photo size: 6 MB. Must match the `avatars` bucket file_size_limit (migration 20261209130000). */
+export const AVATAR_MAX_BYTES = 6 * 1024 * 1024;
 
 const NOT_SAVED = 'Your changes were not saved: no profile found for this account.';
 
@@ -97,6 +99,9 @@ export async function uploadMyAvatar(
   // (this once stored a 14-byte "image" that rendered as a blank circle).
   if (file.body.byteLength < MIN_AVATAR_BYTES) {
     throw new Error('The selected photo could not be read. Try another image.');
+  }
+  if (file.body.byteLength > AVATAR_MAX_BYTES) {
+    throw new Error('This photo is larger than 6 MB. Choose a smaller image.');
   }
   const userId = await requireUserId(client);
   const path = `${userId}/avatar`;
