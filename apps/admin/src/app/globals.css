@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Material 3 "light" tokens, mirrored from apps/mobile/tailwind.config.js so the
+   admin panel matches the Dental Connect design system. */
+@theme {
+  --color-primary: #006a3b;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #268451;
+  --color-primary-soft: #d4fadc;
+  --color-on-primary-soft: #00391d;
+
+  --color-surface: #f6fbf3;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f0f5ee;
+  --color-surface-container: #ebefe8;
+  --color-on-surface: #181d19;
+  --color-on-surface-variant: #3f4941;
+  --color-outline: #6f7a70;
+  --color-outline-variant: #becabe;
+
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-success: #166534;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #14532d;
+
+  --color-warning: #92400e;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #78350f;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --font-display: var(--font-outfit), ui-sans-serif, sans-serif;
+  --font-body: var(--font-instrument), ui-sans-serif, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+}
