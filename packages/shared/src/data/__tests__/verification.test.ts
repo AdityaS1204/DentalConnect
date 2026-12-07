@@ -4,6 +4,8 @@ import type { DentalConnectClient } from '../../client';
 interface MakeClientOpts {
   user?: { id: string } | null;
   updateError?: Record<string, { message: string }>;
+  /** Rows matched by the update per table (default 1). 0 = row missing / RLS-filtered. */
+  rows?: Record<string, number>;
 }
 
 function makeClient(opts: MakeClientOpts = {}) {
@@ -17,10 +19,14 @@ function makeClient(opts: MakeClientOpts = {}) {
     },
     from: jest.fn((table: string) => ({
       update: jest.fn((patch: Record<string, unknown>) => ({
-        eq: jest.fn(async (eqCol: string, eqVal: unknown) => {
-          calls.updates.push({ table, patch, eqCol, eqVal });
-          return { error: opts.updateError?.[table] ?? null };
-        }),
+        eq: jest.fn((eqCol: string, eqVal: unknown) => ({
+          select: jest.fn(async () => {
+            calls.updates.push({ table, patch, eqCol, eqVal });
+            const error = opts.updateError?.[table] ?? null;
+            const count = opts.rows?.[table] ?? 1;
+            return { data: error ? null : Array.from({ length: count }, () => ({ id: eqVal })), error };
+          }),
+        })),
       })),
     })),
   } as unknown as DentalConnectClient;
@@ -56,6 +62,21 @@ describe('submitClinicCertificate', () => {
     });
     expect(calls.updates.map((u) => u.table)).toEqual(['clinic_profiles']);
   });
+
+  it('throws when no clinic_profiles row was updated (missing row) instead of silently succeeding', async () => {
+    const { client, calls } = makeClient({ rows: { clinic_profiles: 0 } });
+    await expect(submitClinicCertificate(client, 'k')).rejects.toThrow(
+      'No clinic profile found for this account',
+    );
+    expect(calls.updates.map((u) => u.table)).toEqual(['clinic_profiles']);
+  });
+
+  it('throws when the profiles status update matched no row', async () => {
+    const { client } = makeClient({ rows: { profiles: 0 } });
+    await expect(submitClinicCertificate(client, 'k')).rejects.toThrow(
+      'No profile found for this account',
+    );
+  });
 });
 
 describe('submitConsultantDocuments', () => {
@@ -86,5 +107,12 @@ describe('submitConsultantDocuments', () => {
       submitConsultantDocuments(client, { dciDocKey: 'a', mdsDocKey: 'b' }),
     ).rejects.toThrow('Not signed in');
     expect(calls.updates).toHaveLength(0);
+  });
+
+  it('throws when no consultant_profiles row was updated', async () => {
+    const { client } = makeClient({ rows: { consultant_profiles: 0 } });
+    await expect(
+      submitConsultantDocuments(client, { dciDocKey: 'a', mdsDocKey: 'b' }),
+    ).rejects.toThrow('No specialist profile found for this account');
   });
 });
