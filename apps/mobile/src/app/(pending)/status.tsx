@@ -1,6 +1,7 @@
 import { submitClinicCertificate, submitConsultantDocuments } from '@dc/shared';
 import { ClockCircleIcon } from '@solar-icons/react-native/bold/clock-circle';
 import React, { useState } from 'react';
+import { toErrorMessage } from '@/lib/error-message';
 import { ScrollView, Text, View } from 'react-native';
 import { Button, DocumentUploadField, FormError, ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
@@ -57,7 +58,7 @@ export default function PendingStatusScreen() {
       await action();
       await refreshProfile();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not submit for review. Try again.');
+      setError(toErrorMessage(e, 'Could not submit for review. Try again.'));
     } finally {
       setSubmitting(false);
     }

@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import React, { useState } from 'react';
+import { toErrorMessage } from '@/lib/error-message';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { uploadVerificationDocument } from '@/lib/uploads';
 
@@ -41,7 +42,7 @@ export function DocumentUploadField({
       onUploaded(objectKey, asset.name ?? 'document');
     } catch (e) {
       setStatus('idle');
-      setError(e instanceof Error ? e.message : 'Upload failed. Try again.');
+      setError(toErrorMessage(e, 'Upload failed. Try again.'));
     }
   };
 

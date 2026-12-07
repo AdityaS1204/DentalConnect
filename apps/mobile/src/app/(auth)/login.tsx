@@ -4,6 +4,7 @@ import { HospitalIcon } from '@solar-icons/react-native/bold/hospital';
 import { StethoscopeIcon } from '@solar-icons/react-native/bold/stethoscope';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
+import { toErrorMessage } from '@/lib/error-message';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Button, FormError, ScreenContainer, TextField } from '@/components/ui';
@@ -37,7 +38,7 @@ export default function LoginScreen() {
       await signIn(values);
       // Root layout gating routes to the pending screen or the role dashboard.
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Login failed. Check your details.');
+      setSubmitError(toErrorMessage(error, 'Login failed. Check your details.'));
     }
   };
 

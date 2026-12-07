@@ -10,6 +10,7 @@ import {
 import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
+import { toErrorMessage } from '@/lib/error-message';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import {
@@ -72,7 +73,7 @@ export default function ConsultantRegisterScreen() {
       // The (auth) guard flips off; the navigator falls back to `/`, which
       // redirects to the pending screen.
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
+      setSubmitError(toErrorMessage(error, 'Registration failed. Try again.'));
     }
   };
 
