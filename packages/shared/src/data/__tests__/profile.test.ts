@@ -118,7 +118,7 @@ describe('update helpers', () => {
 describe('uploadMyAvatar', () => {
   it('uploads into the user folder, then saves a cache-busted public URL on the profile', async () => {
     const { client, calls } = makeClient();
-    const body = new ArrayBuffer(4);
+    const body = new ArrayBuffer(4096);
     const url = await uploadMyAvatar(client, { body, contentType: 'image/jpeg' }, () => 1700);
 
     expect(calls.uploads).toEqual([
@@ -135,10 +135,19 @@ describe('uploadMyAvatar', () => {
     ]);
   });
 
+  it('rejects an empty / truncated image before uploading (regression: 14-byte avatar)', async () => {
+    const { client, calls } = makeClient();
+    await expect(
+      uploadMyAvatar(client, { body: new ArrayBuffer(14), contentType: 'image/jpeg' }),
+    ).rejects.toThrow('could not be read');
+    expect(calls.uploads).toHaveLength(0);
+    expect(calls.updates).toHaveLength(0);
+  });
+
   it('rejects unsupported image types before uploading', async () => {
     const { client, calls } = makeClient();
     await expect(
-      uploadMyAvatar(client, { body: new ArrayBuffer(1), contentType: 'image/gif' }),
+      uploadMyAvatar(client, { body: new ArrayBuffer(4096), contentType: 'image/gif' }),
     ).rejects.toThrow('JPG, PNG or WebP');
     expect(calls.uploads).toHaveLength(0);
   });
@@ -146,7 +155,7 @@ describe('uploadMyAvatar', () => {
   it('surfaces a storage error and does not touch the profile', async () => {
     const { client, calls } = makeClient({ uploadError: { message: 'Bucket not found' } });
     await expect(
-      uploadMyAvatar(client, { body: new ArrayBuffer(1), contentType: 'image/png' }),
+      uploadMyAvatar(client, { body: new ArrayBuffer(4096), contentType: 'image/png' }),
     ).rejects.toMatchObject({ message: 'Bucket not found' });
     expect(calls.updates).toHaveLength(0);
   });

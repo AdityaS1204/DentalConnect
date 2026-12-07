@@ -5,6 +5,7 @@ import type { ClinicProfileRow, ConsultantProfileRow, ProfileRow } from '../type
 /** Public-read Supabase Storage bucket for profile photos (see migration 20261209120000). */
 export const AVATARS_BUCKET = 'avatars';
 export const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+const MIN_AVATAR_BYTES = 256;
 
 const NOT_SAVED = 'Your changes were not saved: no profile found for this account.';
 
@@ -91,6 +92,11 @@ export async function uploadMyAvatar(
 ): Promise<string> {
   if (!(AVATAR_MIME_TYPES as readonly string[]).includes(file.contentType)) {
     throw new Error('Choose a JPG, PNG or WebP image.');
+  }
+  // No real photo is this small; a tiny body means the file read failed upstream
+  // (this once stored a 14-byte "image" that rendered as a blank circle).
+  if (file.body.byteLength < MIN_AVATAR_BYTES) {
+    throw new Error('The selected photo could not be read. Try another image.');
   }
   const userId = await requireUserId(client);
   const path = `${userId}/avatar`;
