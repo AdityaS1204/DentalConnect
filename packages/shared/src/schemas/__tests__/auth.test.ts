@@ -15,6 +15,7 @@ const validClinic = {
   city: 'Bengaluru',
   state: 'Karnataka',
   pin: '560001',
+  registrationId: 'KA-BLR-10293',
 };
 
 describe('clinicRegistrationSchema', () => {
@@ -49,6 +50,32 @@ describe('clinicRegistrationSchema', () => {
   it('rejects an unknown state', () => {
     expect(
       clinicRegistrationSchema.safeParse({ ...validClinic, state: 'Atlantis' }).success,
+    ).toBe(false);
+  });
+
+  it('requires a clinic registration ID', () => {
+    const { registrationId, ...withoutId } = validClinic;
+    void registrationId;
+    expect(clinicRegistrationSchema.safeParse(withoutId).success).toBe(false);
+  });
+
+  it('treats equipment/chairs as optional and accepts valid values', () => {
+    const parsed = clinicRegistrationSchema.safeParse(validClinic);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.equipment).toBeUndefined();
+
+    expect(
+      clinicRegistrationSchema.safeParse({
+        ...validClinic,
+        numChairs: '3',
+        equipment: ['RVG X-ray', 'Endomotor'],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects an unknown equipment value', () => {
+    expect(
+      clinicRegistrationSchema.safeParse({ ...validClinic, equipment: ['Laser'] }).success,
     ).toBe(false);
   });
 });

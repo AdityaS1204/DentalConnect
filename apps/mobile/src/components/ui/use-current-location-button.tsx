@@ -4,9 +4,15 @@ import * as Location from 'expo-location';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
+/** Resolved address fields plus the raw device coordinates. */
+export type ResolvedLocation = ResolvedLocationFields & {
+  latitude: number;
+  longitude: number;
+};
+
 export interface UseCurrentLocationButtonProps {
-  /** Called with the reverse-geocoded fields once the location resolves. */
-  onResolved: (fields: ResolvedLocationFields) => void;
+  /** Called with the reverse-geocoded fields + coordinates once resolved. */
+  onResolved: (location: ResolvedLocation) => void;
   label?: string;
 }
 
@@ -38,7 +44,11 @@ export function UseCurrentLocationButton({
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
       });
-      onResolved(mapGeocodeToLocationFields(address));
+      onResolved({
+        ...mapGeocodeToLocationFields(address),
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
     } catch {
       setError('Could not fetch your location. Enter your address manually.');
     } finally {

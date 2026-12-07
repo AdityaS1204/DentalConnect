@@ -41,6 +41,11 @@ const clinicInput = {
   city: 'Bengaluru',
   state: 'Karnataka' as const,
   pin: '560001',
+  registrationId: 'KA-BLR-10293',
+  equipment: ['RVG X-ray' as const],
+  numChairs: '3' as const,
+  latitude: 12.97,
+  longitude: 77.59,
 };
 
 const consultantInput = {
@@ -73,7 +78,15 @@ describe('signUpWithProfile', () => {
       status: 'incomplete',
     });
     const clinic = calls.inserts.find((i) => i.table === 'clinic_profiles');
-    expect(clinic?.row).toMatchObject({ profile_id: 'user-1', clinic_name: 'Smile Dental Care' });
+    expect(clinic?.row).toMatchObject({
+      profile_id: 'user-1',
+      clinic_name: 'Smile Dental Care',
+      registration_id: 'KA-BLR-10293',
+      num_chairs: '3',
+      equipment: ['RVG X-ray'],
+      latitude: 12.97,
+      longitude: 77.59,
+    });
   });
 
   it('inserts consultant_profiles with full_name from fullName for a consultant', async () => {

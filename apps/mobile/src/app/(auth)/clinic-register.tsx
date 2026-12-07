@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  CLINIC_CHAIR_OPTIONS,
+  CLINIC_EQUIPMENT_OPTIONS,
   clinicRegistrationSchema,
   INDIAN_STATES,
   signUpWithProfile,
@@ -12,6 +14,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import {
   Button,
+  ChipGroup,
   FormError,
   ScreenContainer,
   SelectField,
@@ -42,6 +45,11 @@ export default function ClinicRegisterScreen() {
       city: '',
       state: undefined,
       pin: '',
+      numChairs: undefined,
+      equipment: [],
+      registrationId: '',
+      latitude: undefined,
+      longitude: undefined,
     },
   });
 
@@ -207,13 +215,17 @@ export default function ClinicRegisterScreen() {
 
           {/* Section: Location */}
           <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
-            <Text className="font-headline text-title-md text-light-on-surface">Location</Text>
+            <Text className="font-headline text-title-md text-light-on-surface">
+              Location &amp; operatory
+            </Text>
             <UseCurrentLocationButton
-              onResolved={(fields) => {
-                if (fields.address) setValue('address', fields.address, { shouldValidate: true });
-                if (fields.city) setValue('city', fields.city, { shouldValidate: true });
-                if (fields.state) setValue('state', fields.state, { shouldValidate: true });
-                if (fields.pin) setValue('pin', fields.pin, { shouldValidate: true });
+              onResolved={(loc) => {
+                if (loc.address) setValue('address', loc.address, { shouldValidate: true });
+                if (loc.city) setValue('city', loc.city, { shouldValidate: true });
+                if (loc.state) setValue('state', loc.state, { shouldValidate: true });
+                if (loc.pin) setValue('pin', loc.pin, { shouldValidate: true });
+                setValue('latitude', loc.latitude);
+                setValue('longitude', loc.longitude);
               }}
             />
             <Controller
@@ -279,6 +291,64 @@ export default function ClinicRegisterScreen() {
                 />
               )}
             />
+            <Controller
+              control={control}
+              name="numChairs"
+              render={({ field: { onChange, value } }) => (
+                <SelectField
+                  label="Number of dental chairs"
+                  value={value}
+                  options={CLINIC_CHAIR_OPTIONS}
+                  onValueChange={onChange}
+                  error={errors.numChairs?.message}
+                  placeholder="Select"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="equipment"
+              render={({ field: { onChange, value } }) => (
+                <ChipGroup
+                  label="Available equipment"
+                  options={CLINIC_EQUIPMENT_OPTIONS}
+                  value={value ?? []}
+                  onChange={onChange}
+                />
+              )}
+            />
+          </View>
+
+          {/* Section: Verification */}
+          <View className="gap-gutter-md rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">
+              Clinic verification
+            </Text>
+            <Controller
+              control={control}
+              name="registrationId"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Clinic registration / establishment ID"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.registrationId?.message}
+                  autoCapitalize="characters"
+                  placeholder="e.g. MH-PUN-44819"
+                />
+              )}
+            />
+            {/* Certificate upload is wired in the next step (R2 via Edge Function). */}
+            <View className="items-center gap-gutter-xs rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-lg">
+              <Text className="font-label text-label-md text-light-on-surface-variant">
+                Upload clinic registration certificate
+              </Text>
+              <Text className="font-body text-body-sm text-light-on-surface-variant">
+                Available after document upload is enabled
+              </Text>
+            </View>
           </View>
 
           <Text className="px-gutter-xs font-body text-body-sm text-light-on-surface-variant">

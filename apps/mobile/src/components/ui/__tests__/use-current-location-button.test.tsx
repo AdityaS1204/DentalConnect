@@ -34,7 +34,13 @@ describe('UseCurrentLocationButton', () => {
 
     await waitFor(() => expect(onResolved).toHaveBeenCalled());
     expect(onResolved).toHaveBeenCalledWith(
-      expect.objectContaining({ city: 'Pune', state: 'Maharashtra', pin: '411005' }),
+      expect.objectContaining({
+        city: 'Pune',
+        state: 'Maharashtra',
+        pin: '411005',
+        latitude: 18.52,
+        longitude: 73.85,
+      }),
     );
   });
 

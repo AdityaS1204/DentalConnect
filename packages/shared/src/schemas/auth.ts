@@ -44,6 +44,14 @@ export const indianStateSchema = z.enum(INDIAN_STATES, {
 
 export const genderSchema = z.enum(['male', 'female', 'other', 'prefer_not_to_say']);
 
+export const CLINIC_CHAIR_OPTIONS = ['1', '2', '3', '4+'] as const;
+export const CLINIC_EQUIPMENT_OPTIONS = [
+  'RVG X-ray',
+  'Endomotor',
+  'CBCT',
+  'Physiodispenser',
+] as const;
+
 // ---------------------------------------------------------------------------
 // Login
 // ---------------------------------------------------------------------------
@@ -71,6 +79,12 @@ export const clinicRegistrationSchema = z
     city: z.string().trim().min(1, 'City is required'),
     state: indianStateSchema,
     pin: pinSchema,
+    numChairs: z.enum(CLINIC_CHAIR_OPTIONS).optional(),
+    equipment: z.array(z.enum(CLINIC_EQUIPMENT_OPTIONS)).optional(),
+    registrationId: z.string().trim().min(1, 'Clinic registration ID is required'),
+    // Captured from live-location autofill; not user-entered.
+    latitude: z.number().optional(),
+    longitude: z.number().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

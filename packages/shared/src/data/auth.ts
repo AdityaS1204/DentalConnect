@@ -57,6 +57,11 @@ export async function signUpWithProfile(
       city: input.city,
       state: input.state,
       pin: input.pin,
+      num_chairs: input.numChairs ?? null,
+      equipment: input.equipment ?? [],
+      registration_id: input.registrationId,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
     });
     if (clinicError) throw clinicError;
   } else {
