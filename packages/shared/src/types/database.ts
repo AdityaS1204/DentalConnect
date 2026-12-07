@@ -20,6 +20,11 @@ export type ProfileRow = {
   updated_at: string;
 };
 
+export type AdminRow = {
+  user_id: string;
+  created_at: string;
+};
+
 export type ClinicProfileRow = {
   profile_id: string;
   clinic_name: string;
@@ -111,6 +116,12 @@ export type Database = {
           mds_doc_key?: string | null;
         };
         Update: Partial<ConsultantProfileRow>;
+        Relationships: [];
+      };
+      admins: {
+        Row: AdminRow;
+        Insert: Omit<AdminRow, 'created_at'> & { created_at?: string };
+        Update: Partial<AdminRow>;
         Relationships: [];
       };
     };
