@@ -41,6 +41,15 @@ export type ConsultantProfileRow = {
   dob: string | null;
   gender: string | null;
   current_city: string;
+  specialty: string | null;
+  qualifications: string | null;
+  experience_years: number | null;
+  consultation_modes: string[];
+  travel_radius_km: number | null;
+  dci_registration_no: string | null;
+  // R2 object keys of verification docs (bucket stays private).
+  dci_doc_key: string | null;
+  mds_doc_key: string | null;
 };
 
 export type Database = {
@@ -76,9 +85,30 @@ export type Database = {
       };
       consultant_profiles: {
         Row: ConsultantProfileRow;
-        Insert: Omit<ConsultantProfileRow, 'dob' | 'gender'> & {
+        // All extended fields are nullable / defaulted, so optional on insert.
+        Insert: Omit<
+          ConsultantProfileRow,
+          | 'dob'
+          | 'gender'
+          | 'specialty'
+          | 'qualifications'
+          | 'experience_years'
+          | 'consultation_modes'
+          | 'travel_radius_km'
+          | 'dci_registration_no'
+          | 'dci_doc_key'
+          | 'mds_doc_key'
+        > & {
           dob?: string | null;
           gender?: string | null;
+          specialty?: string | null;
+          qualifications?: string | null;
+          experience_years?: number | null;
+          consultation_modes?: string[];
+          travel_radius_km?: number | null;
+          dci_registration_no?: string | null;
+          dci_doc_key?: string | null;
+          mds_doc_key?: string | null;
         };
         Update: Partial<ConsultantProfileRow>;
         Relationships: [];

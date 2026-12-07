@@ -56,6 +56,12 @@ const consultantInput = {
   password: 'supersecret',
   confirmPassword: 'supersecret',
   currentCity: 'Chennai',
+  specialty: 'Endodontist' as const,
+  qualifications: 'BDS, MDS',
+  experienceYears: '8',
+  consultationModes: ['Online case consultation' as const],
+  travelRadiusKm: '20' as const,
+  dciRegistrationNo: 'A-24891',
 };
 
 describe('signUpWithProfile', () => {
@@ -101,6 +107,12 @@ describe('signUpWithProfile', () => {
     expect(calls.inserts.find((i) => i.table === 'consultant_profiles')?.row).toMatchObject({
       profile_id: 'user-1',
       current_city: 'Chennai',
+      specialty: 'Endodontist',
+      qualifications: 'BDS, MDS',
+      experience_years: 8,
+      consultation_modes: ['Online case consultation'],
+      travel_radius_km: 20,
+      dci_registration_no: 'A-24891',
     });
   });
 

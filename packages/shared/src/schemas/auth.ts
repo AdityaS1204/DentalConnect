@@ -52,6 +52,21 @@ export const CLINIC_EQUIPMENT_OPTIONS = [
   'Physiodispenser',
 ] as const;
 
+export const CONSULTANT_SPECIALTY_OPTIONS = [
+  'Endodontist',
+  'Periodontist',
+  'Oral & Maxillofacial Surgeon',
+  'Prosthodontist',
+  'Orthodontist',
+] as const;
+
+export const CONSULTATION_MODE_OPTIONS = [
+  'Online case consultation',
+  'On-site clinic visit',
+] as const;
+
+export const CONSULTANT_TRAVEL_RADIUS_OPTIONS = ['10', '20', '35'] as const;
+
 // ---------------------------------------------------------------------------
 // Login
 // ---------------------------------------------------------------------------
@@ -107,6 +122,16 @@ export const consultantRegistrationSchema = z
     dob: z.string().optional(), // ISO date string (YYYY-MM-DD); optional
     gender: genderSchema.optional(),
     currentCity: z.string().trim().min(1, 'Current city is required'),
+    specialty: z.enum(CONSULTANT_SPECIALTY_OPTIONS, {
+      errorMap: () => ({ message: 'Select your specialty' }),
+    }),
+    qualifications: z.string().trim().min(1, 'Qualifications are required'),
+    experienceYears: z.string().trim().regex(/^\d{1,2}$/, 'Enter years of experience'),
+    consultationModes: z
+      .array(z.enum(CONSULTATION_MODE_OPTIONS))
+      .min(1, 'Select at least one consultation mode'),
+    travelRadiusKm: z.enum(CONSULTANT_TRAVEL_RADIUS_OPTIONS).optional(),
+    dciRegistrationNo: z.string().trim().min(1, 'DCI registration number is required'),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

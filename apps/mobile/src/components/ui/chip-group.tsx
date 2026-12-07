@@ -6,10 +6,17 @@ export interface ChipGroupProps<T extends string> {
   options: readonly T[];
   value: readonly T[];
   onChange: (next: T[]) => void;
+  error?: string;
 }
 
 /** Multi-select chip row (Material 3). Selected chips use the primary-soft fill. */
-export function ChipGroup<T extends string>({ label, options, value, onChange }: ChipGroupProps<T>) {
+export function ChipGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  error,
+}: ChipGroupProps<T>) {
   const toggle = (opt: T) => {
     onChange(value.includes(opt) ? value.filter((v) => v !== opt) : [...value, opt]);
   };
@@ -43,6 +50,7 @@ export function ChipGroup<T extends string>({ label, options, value, onChange }:
           );
         })}
       </View>
+      {error ? <Text className="font-body text-body-sm text-light-error">{error}</Text> : null}
     </View>
   );
 }

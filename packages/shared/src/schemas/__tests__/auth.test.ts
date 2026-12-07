@@ -88,15 +88,54 @@ describe('consultantRegistrationSchema', () => {
     password: 'supersecret',
     confirmPassword: 'supersecret',
     currentCity: 'Chennai',
+    specialty: 'Endodontist',
+    qualifications: 'BDS, MDS',
+    experienceYears: '8',
+    consultationModes: ['Online case consultation'],
+    dciRegistrationNo: 'A-24891',
   };
 
-  it('accepts a minimal valid consultant payload (dob/gender optional)', () => {
+  it('accepts a valid consultant payload (dob/gender/radius optional)', () => {
     expect(consultantRegistrationSchema.safeParse(validConsultant).success).toBe(true);
   });
 
   it('rejects an invalid gender', () => {
     expect(
       consultantRegistrationSchema.safeParse({ ...validConsultant, gender: 'unknown' }).success,
+    ).toBe(false);
+  });
+
+  it('requires a known specialty', () => {
+    const { specialty, ...withoutSpecialty } = validConsultant;
+    void specialty;
+    expect(consultantRegistrationSchema.safeParse(withoutSpecialty).success).toBe(false);
+    expect(
+      consultantRegistrationSchema.safeParse({ ...validConsultant, specialty: 'Dentist' }).success,
+    ).toBe(false);
+  });
+
+  it('requires at least one consultation mode', () => {
+    expect(
+      consultantRegistrationSchema.safeParse({ ...validConsultant, consultationModes: [] }).success,
+    ).toBe(false);
+  });
+
+  it('rejects a non-numeric experience value and a missing DCI number', () => {
+    expect(
+      consultantRegistrationSchema.safeParse({ ...validConsultant, experienceYears: 'eight' })
+        .success,
+    ).toBe(false);
+    expect(
+      consultantRegistrationSchema.safeParse({ ...validConsultant, dciRegistrationNo: '' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts an optional travel radius', () => {
+    expect(
+      consultantRegistrationSchema.safeParse({ ...validConsultant, travelRadiusKm: '20' }).success,
+    ).toBe(true);
+    expect(
+      consultantRegistrationSchema.safeParse({ ...validConsultant, travelRadiusKm: '99' }).success,
     ).toBe(false);
   });
 });

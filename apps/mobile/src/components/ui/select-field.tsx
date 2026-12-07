@@ -10,6 +10,8 @@ export interface SelectFieldProps {
   onValueChange: (value: string) => void;
   error?: string;
   required?: boolean;
+  /** Maps a stored option value to the text shown to the user. */
+  getOptionLabel?: (value: string) => string;
 }
 
 /** Labelled dropdown backed by a bottom-sheet modal (Material 3, light). */
@@ -21,9 +23,11 @@ export function SelectField({
   onValueChange,
   error,
   required,
+  getOptionLabel,
 }: SelectFieldProps) {
   const [open, setOpen] = useState(false);
   const borderClass = error ? 'border-light-error' : 'border-light-outline-variant';
+  const display = (opt: string) => (getOptionLabel ? getOptionLabel(opt) : opt);
 
   return (
     <View className="gap-gutter-xs">
@@ -38,7 +42,7 @@ export function SelectField({
         className={`flex-row items-center justify-between rounded-md border ${borderClass} bg-light-surface-container-lowest px-gutter-lg py-gutter-md active:opacity-90`}>
         <Text
           className={`font-body text-body-md ${value ? 'text-light-on-surface' : 'text-[#6F7A70]'}`}>
-          {value ?? placeholder}
+          {value ? display(value) : placeholder}
         </Text>
         <AltArrowDownIcon size={18} color="#3F4941" />
       </Pressable>
@@ -69,7 +73,7 @@ export function SelectField({
                   className={`font-body text-body-md ${
                     item === value ? 'font-label text-light-primary' : 'text-light-on-surface'
                   }`}>
-                  {item}
+                  {display(item)}
                 </Text>
               </Pressable>
             )}

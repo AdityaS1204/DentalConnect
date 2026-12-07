@@ -70,6 +70,12 @@ export async function signUpWithProfile(
       current_city: input.currentCity,
       dob: input.dob ?? null,
       gender: input.gender ?? null,
+      specialty: input.specialty,
+      qualifications: input.qualifications,
+      experience_years: Number(input.experienceYears),
+      consultation_modes: input.consultationModes,
+      travel_radius_km: input.travelRadiusKm ? Number(input.travelRadiusKm) : null,
+      dci_registration_no: input.dciRegistrationNo,
     });
     if (consultantError) throw consultantError;
   }

@@ -1,5 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  CONSULTANT_SPECIALTY_OPTIONS,
+  CONSULTANT_TRAVEL_RADIUS_OPTIONS,
+  CONSULTATION_MODE_OPTIONS,
   consultantRegistrationSchema,
   signUpWithProfile,
   type ConsultantRegistration,
@@ -11,6 +14,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import {
   Button,
+  ChipGroup,
   FormError,
   ScreenContainer,
   SelectField,
@@ -19,7 +23,11 @@ import {
 } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
-const GENDER_OPTIONS = ['male', 'female', 'other', 'prefer_not_to_say'] as const;
+const TRAVEL_RADIUS_LABELS: Record<string, string> = {
+  '10': 'Up to 10 km',
+  '20': 'Up to 20 km',
+  '35': 'Up to 35 km',
+};
 
 export default function ConsultantRegisterScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -38,9 +46,13 @@ export default function ConsultantRegisterScreen() {
       mobile: '',
       password: '',
       confirmPassword: '',
-      dob: '',
-      gender: undefined,
       currentCity: '',
+      specialty: undefined,
+      qualifications: '',
+      experienceYears: '',
+      consultationModes: [],
+      travelRadiusKm: undefined,
+      dciRegistrationNo: '',
     },
   });
 
@@ -52,6 +64,7 @@ export default function ConsultantRegisterScreen() {
     }
     try {
       await signUpWithProfile(supabase, { role: 'consultant', ...values });
+      // Root layout gating redirects to the pending-verification screen.
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
     }
@@ -186,6 +199,73 @@ export default function ConsultantRegisterScreen() {
                 />
               )}
             />
+            <Controller
+              control={control}
+              name="specialty"
+              render={({ field: { onChange, value } }) => (
+                <SelectField
+                  label="Primary specialty"
+                  required
+                  value={value}
+                  options={CONSULTANT_SPECIALTY_OPTIONS}
+                  onValueChange={onChange}
+                  error={errors.specialty?.message}
+                  placeholder="Select specialty"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="qualifications"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Qualifications"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.qualifications?.message}
+                  placeholder="e.g. BDS, MDS"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="experienceYears"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Years of experience"
+                  required
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.experienceYears?.message}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  placeholder="e.g. 8"
+                />
+              )}
+            />
+          </View>
+
+          {/* Section: Consultation preferences */}
+          <View className="gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">
+              Consultation preferences
+            </Text>
+            <Controller
+              control={control}
+              name="consultationModes"
+              render={({ field: { onChange, value } }) => (
+                <ChipGroup
+                  label="Modes offered"
+                  options={CONSULTATION_MODE_OPTIONS}
+                  value={value ?? []}
+                  onChange={onChange}
+                  error={errors.consultationModes?.message}
+                />
+              )}
+            />
             <UseCurrentLocationButton
               label="Detect my base city"
               onResolved={(fields) => {
@@ -209,32 +289,52 @@ export default function ConsultantRegisterScreen() {
             />
             <Controller
               control={control}
-              name="dob"
+              name="travelRadiusKm"
+              render={({ field: { onChange, value } }) => (
+                <SelectField
+                  label="Travel radius for on-site visits"
+                  value={value}
+                  options={CONSULTANT_TRAVEL_RADIUS_OPTIONS}
+                  getOptionLabel={(opt) => TRAVEL_RADIUS_LABELS[opt] ?? opt}
+                  onValueChange={onChange}
+                  error={errors.travelRadiusKm?.message}
+                  placeholder="Select radius"
+                />
+              )}
+            />
+          </View>
+
+          {/* Section: Credential verification */}
+          <View className="gap-gutter-md rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+            <Text className="font-headline text-title-md text-light-on-surface">
+              Credential verification
+            </Text>
+            <Controller
+              control={control}
+              name="dciRegistrationNo"
               render={({ field: { onChange, onBlur, value } }) => (
                 <TextField
-                  label="Date of birth (optional)"
+                  label="Dental Council registration no."
+                  required
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
-                  error={errors.dob?.message}
-                  placeholder="YYYY-MM-DD"
+                  error={errors.dciRegistrationNo?.message}
+                  autoCapitalize="characters"
+                  placeholder="e.g. A-24891"
                 />
               )}
             />
-            <Controller
-              control={control}
-              name="gender"
-              render={({ field: { onChange, value } }) => (
-                <SelectField
-                  label="Gender (optional)"
-                  value={value}
-                  options={GENDER_OPTIONS}
-                  onValueChange={onChange}
-                  error={errors.gender?.message}
-                  placeholder="Select gender"
-                />
-              )}
-            />
+            {/* DCI + MDS document uploads happen on the authenticated verification
+                screen after sign-up (no JWT exists yet during onboarding). */}
+            <View className="items-center gap-gutter-xs rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-lg">
+              <Text className="font-label text-label-md text-light-on-surface-variant">
+                DCI registration &amp; MDS degree
+              </Text>
+              <Text className="text-center font-body text-body-sm text-light-on-surface-variant">
+                You’ll upload these right after creating your account.
+              </Text>
+            </View>
           </View>
 
           <Text className="px-gutter-xs font-body text-body-sm text-light-on-surface-variant">
