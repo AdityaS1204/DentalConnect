@@ -20,6 +20,9 @@ export const REQUIRED_ENV = [
   'R2_SECRET_ACCESS_KEY',
 ] as const;
 
+/** Cloudflare account IDs are 32 lowercase hex characters. */
+export const R2_ACCOUNT_ID_PATTERN = /^[0-9a-f]{32}$/;
+
 /** Presigned URL lifetime. */
 export const URL_TTL_SECONDS = 300;
 
@@ -69,6 +72,18 @@ export function createHandler(deps: PresignDeps) {
       if (missing.length) {
         console.error('[r2-presign] missing secrets:', missing.join(', '));
         return json({ error: `Server misconfigured: missing ${missing.join(', ')}` }, 500);
+      }
+      // Catches a mangled secret (e.g. an env-file line glued onto it) before it
+      // becomes an opaque "Invalid URL" inside the signer.
+      if (!R2_ACCOUNT_ID_PATTERN.test(deps.env('R2_ACCOUNT_ID')!)) {
+        console.error('[r2-presign] R2_ACCOUNT_ID is malformed');
+        return json(
+          {
+            error:
+              'Server misconfigured: R2_ACCOUNT_ID must be the 32-character hex Cloudflare account ID',
+          },
+          500,
+        );
       }
 
       const key = `verification/${userId}/${deps.newId()}.${ext}`;

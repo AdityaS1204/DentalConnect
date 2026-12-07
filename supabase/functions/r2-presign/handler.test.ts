@@ -4,7 +4,7 @@ import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
 import { createHandler, type PresignDeps, URL_TTL_SECONDS } from './handler.ts';
 
 const ENV: Record<string, string> = {
-  R2_ACCOUNT_ID: 'acct123',
+  R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
   R2_BUCKET: 'dental-connect-docs',
   R2_ACCESS_KEY_ID: 'AKIDTEST',
   R2_SECRET_ACCESS_KEY: 'secret-test',
@@ -93,6 +93,34 @@ Deno.test('500 names missing R2 secrets (without values)', async () => {
   }
 });
 
+Deno.test('500 when R2_ACCOUNT_ID is malformed (e.g. another line glued on)', async () => {
+  const restore = silenceErrors();
+  let signed = false;
+  try {
+    const r = await call(
+      createHandler(
+        deps({
+          env: (n) =>
+            n === 'R2_ACCOUNT_ID' ? '0123456789abcdef0123456789abcdef R2_BUCKET=x' : ENV[n],
+          signPutUrl: () => {
+            signed = true;
+            return Promise.resolve('x');
+          },
+        }),
+      ),
+      post({ contentType: 'application/pdf' }),
+    );
+    assertEquals(r.status, 500);
+    assertEquals(
+      r.body.error,
+      'Server misconfigured: R2_ACCOUNT_ID must be the 32-character hex Cloudflare account ID',
+    );
+    assertEquals(signed, false);
+  } finally {
+    restore();
+  }
+});
+
 Deno.test('200 returns a per-user key and a URL signed for the R2 object', async () => {
   let signedFor = '';
   let creds = { accessKeyId: '', secretAccessKey: '' };
@@ -112,7 +140,7 @@ Deno.test('200 returns a per-user key and a URL signed for the R2 object', async
   assertEquals(r.body, { uploadUrl: 'https://signed.example/put', key: 'verification/user-1/fixed-id.jpg' });
   assertEquals(
     signedFor,
-    `https://acct123.r2.cloudflarestorage.com/dental-connect-docs/verification/user-1/fixed-id.jpg?X-Amz-Expires=${URL_TTL_SECONDS}`,
+    `https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/dental-connect-docs/verification/user-1/fixed-id.jpg?X-Amz-Expires=${URL_TTL_SECONDS}`,
   );
   assertEquals(creds, { accessKeyId: 'AKIDTEST', secretAccessKey: 'secret-test' });
 });

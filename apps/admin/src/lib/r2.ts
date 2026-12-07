@@ -12,6 +12,9 @@ export async function presignGet(key: string, expiresSeconds = 300): Promise<str
   // "undefined" segment that R2 rejects with a confusing error.
   const missing = REQUIRED_ENV.filter((name) => !process.env[name]);
   if (missing.length) throw new Error(`Server misconfigured: missing ${missing.join(", ")}`);
+  if (!/^[0-9a-f]{32}$/.test(process.env.R2_ACCOUNT_ID!)) {
+    throw new Error("Server misconfigured: R2_ACCOUNT_ID must be the 32-character hex Cloudflare account ID");
+  }
 
   const accountId = process.env.R2_ACCOUNT_ID;
   const bucket = process.env.R2_BUCKET;
