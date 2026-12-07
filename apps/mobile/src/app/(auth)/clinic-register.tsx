@@ -340,13 +340,14 @@ export default function ClinicRegisterScreen() {
                 />
               )}
             />
-            {/* Certificate upload is wired in the next step (R2 via Edge Function). */}
+            {/* Certificate upload happens on the verification screen after sign-up,
+                where the request is authenticated. */}
             <View className="items-center gap-gutter-xs rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-lg">
               <Text className="font-label text-label-md text-light-on-surface-variant">
-                Upload clinic registration certificate
+                Clinic registration certificate
               </Text>
-              <Text className="font-body text-body-sm text-light-on-surface-variant">
-                Available after document upload is enabled
+              <Text className="text-center font-body text-body-sm text-light-on-surface-variant">
+                You’ll upload this right after creating your account.
               </Text>
             </View>
           </View>

@@ -1,13 +1,15 @@
+import { submitClinicCertificate } from '@dc/shared';
 import { ClockCircleIcon } from '@solar-icons/react-native/bold/clock-circle';
-import React from 'react';
-import { Text, View } from 'react-native';
-import { Button, ScreenContainer } from '@/components/ui';
+import React, { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { Button, DocumentUploadField, FormError, ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
+import { supabase } from '@/lib/supabase';
 
 const COPY: Record<string, { title: string; body: string }> = {
   incomplete: {
-    title: 'Verification pending',
-    body: 'Your account is created. Our team will review your details and verify your account before you can connect with the network.',
+    title: 'One last step',
+    body: 'Upload your clinic registration certificate so our team can verify your account.',
   },
   pending: {
     title: 'Under review',
@@ -20,24 +22,71 @@ const COPY: Record<string, { title: string; body: string }> = {
 };
 
 export default function PendingStatusScreen() {
-  const { profile, signOut } = useSession();
-  const copy = COPY[profile?.status ?? 'incomplete'] ?? COPY.incomplete;
+  const { profile, signOut, refreshProfile } = useSession();
+  const status = profile?.status ?? 'incomplete';
+  const copy = COPY[status] ?? COPY.incomplete;
+  const showUpload = profile?.role === 'clinic' && status === 'incomplete';
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleUploaded = async (publicUrl: string) => {
+    if (!supabase) {
+      setError('Supabase is not configured.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await submitClinicCertificate(supabase, publicUrl);
+      await refreshProfile();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not submit for review. Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <ScreenContainer>
-      <View className="flex-1 items-center justify-center gap-5 px-8">
-        <View className="h-20 w-20 items-center justify-center rounded-full bg-brand-warning/15">
-          <ClockCircleIcon size={40} color="#f59e0b" />
-        </View>
-        <Text className="text-center text-2xl font-extrabold text-brand-text">{copy.title}</Text>
-        <Text className="text-center text-[15px] leading-6 text-brand-muted">{copy.body}</Text>
-        {profile ? (
-          <Text className="text-xs text-brand-muted">
-            Signed in as {profile.full_name} ({profile.role})
+      <ScrollView
+        className="flex-1 px-page-margin"
+        contentContainerClassName="flex-grow justify-center gap-section py-section">
+        <View className="items-center gap-gutter-lg">
+          <View className="h-20 w-20 items-center justify-center rounded-full bg-warning-container">
+            <ClockCircleIcon size={40} color="#92400E" />
+          </View>
+          <Text className="text-center font-display text-headline-lg text-light-on-surface">
+            {copy.title}
           </Text>
+          <Text className="text-center font-body text-body-md text-light-on-surface-variant">
+            {copy.body}
+          </Text>
+          {profile ? (
+            <Text className="font-body text-body-sm text-light-on-surface-variant">
+              Signed in as {profile.full_name} ({profile.role})
+            </Text>
+          ) : null}
+        </View>
+
+        {showUpload ? (
+          <View className="gap-gutter-md">
+            <FormError message={error} />
+            {submitting ? (
+              <Text className="text-center font-body text-body-sm text-light-on-surface-variant">
+                Submitting for review…
+              </Text>
+            ) : (
+              <DocumentUploadField
+                label="Upload clinic registration certificate"
+                onUploaded={(url) => void handleUploaded(url)}
+              />
+            )}
+          </View>
         ) : null}
-      </View>
-      <View className="px-5 pb-4">
+      </ScrollView>
+
+      <View className="px-page-margin pb-gutter-lg">
         <Button label="Sign out" variant="ghost" onPress={signOut} />
       </View>
     </ScreenContainer>
