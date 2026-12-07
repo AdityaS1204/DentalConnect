@@ -19,17 +19,17 @@ const doc = { uri: 'file:///tmp/cert.pdf', name: 'cert.pdf', mimeType: 'applicat
 const fileBlob = { size: 1000, type: 'application/pdf' };
 
 let fetchMock: jest.Mock<(...args: any[]) => Promise<any>>;
-const originalFetch = global.fetch;
+const originalFetch = globalThis.fetch;
 
 beforeEach(() => {
   // 1st call reads the local file as a blob; 2nd call PUTs it to R2.
   fetchMock = jest.fn(async (input: unknown) =>
     input === doc.uri ? { ok: true, status: 200, blob: async () => fileBlob } : { ok: true, status: 200 },
   );
-  global.fetch = fetchMock as unknown as typeof fetch;
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
 });
 afterEach(() => {
-  global.fetch = originalFetch;
+  globalThis.fetch = originalFetch;
 });
 
 describe('uploadVerificationDocument', () => {
