@@ -1,4 +1,4 @@
-import { submitClinicCertificate } from '../verification';
+import { submitClinicCertificate, submitConsultantDocuments } from '../verification';
 import type { DentalConnectClient } from '../../client';
 
 interface MakeClientOpts {
@@ -55,5 +55,36 @@ describe('submitClinicCertificate', () => {
       message: 'rls denied',
     });
     expect(calls.updates.map((u) => u.table)).toEqual(['clinic_profiles']);
+  });
+});
+
+describe('submitConsultantDocuments', () => {
+  it('writes both doc keys then moves the profile to pending', async () => {
+    const { client, calls } = makeClient();
+    await submitConsultantDocuments(client, {
+      dciDocKey: 'verification/user-1/dci.pdf',
+      mdsDocKey: 'verification/user-1/mds.pdf',
+    });
+
+    expect(calls.updates).toEqual([
+      {
+        table: 'consultant_profiles',
+        patch: {
+          dci_doc_key: 'verification/user-1/dci.pdf',
+          mds_doc_key: 'verification/user-1/mds.pdf',
+        },
+        eqCol: 'profile_id',
+        eqVal: 'user-1',
+      },
+      { table: 'profiles', patch: { status: 'pending' }, eqCol: 'id', eqVal: 'user-1' },
+    ]);
+  });
+
+  it('throws when signed out', async () => {
+    const { client, calls } = makeClient({ user: null });
+    await expect(
+      submitConsultantDocuments(client, { dciDocKey: 'a', mdsDocKey: 'b' }),
+    ).rejects.toThrow('Not signed in');
+    expect(calls.updates).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-import { submitClinicCertificate } from '@dc/shared';
+import { submitClinicCertificate, submitConsultantDocuments } from '@dc/shared';
 import { ClockCircleIcon } from '@solar-icons/react-native/bold/clock-circle';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -7,10 +7,6 @@ import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 
 const COPY: Record<string, { title: string; body: string }> = {
-  incomplete: {
-    title: 'One last step',
-    body: 'Upload your clinic registration certificate so our team can verify your account.',
-  },
   pending: {
     title: 'Under review',
     body: 'Your application is being reviewed by our team. You’ll be notified once your account is verified.',
@@ -21,16 +17,36 @@ const COPY: Record<string, { title: string; body: string }> = {
   },
 };
 
+const INCOMPLETE_COPY: Record<string, { title: string; body: string }> = {
+  clinic: {
+    title: 'One last step',
+    body: 'Upload your clinic registration certificate so our team can verify your account.',
+  },
+  consultant: {
+    title: 'Verify your credentials',
+    body: 'Upload your DCI registration and MDS degree so our team can verify your profile.',
+  },
+};
+
 export default function PendingStatusScreen() {
   const { profile, signOut, refreshProfile } = useSession();
   const status = profile?.status ?? 'incomplete';
-  const copy = COPY[status] ?? COPY.incomplete;
-  const showUpload = profile?.role === 'clinic' && status === 'incomplete';
+  const role = profile?.role ?? 'clinic';
+
+  const copy =
+    status === 'incomplete'
+      ? (INCOMPLETE_COPY[role] ?? INCOMPLETE_COPY.clinic)
+      : (COPY[status] ?? COPY.pending);
+
+  const showClinicUpload = role === 'clinic' && status === 'incomplete';
+  const showConsultantUpload = role === 'consultant' && status === 'incomplete';
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dciKey, setDciKey] = useState<string | null>(null);
+  const [mdsKey, setMdsKey] = useState<string | null>(null);
 
-  const handleUploaded = async (objectKey: string) => {
+  const runSubmit = async (action: () => Promise<void>) => {
     if (!supabase) {
       setError('Supabase is not configured.');
       return;
@@ -38,13 +54,21 @@ export default function PendingStatusScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      await submitClinicCertificate(supabase, objectKey);
+      await action();
       await refreshProfile();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not submit for review. Try again.');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleClinicUploaded = (objectKey: string) =>
+    runSubmit(() => submitClinicCertificate(supabase!, objectKey));
+
+  const submitConsultant = () => {
+    if (!dciKey || !mdsKey) return;
+    void runSubmit(() => submitConsultantDocuments(supabase!, { dciDocKey: dciKey, mdsDocKey: mdsKey }));
   };
 
   return (
@@ -69,7 +93,7 @@ export default function PendingStatusScreen() {
           ) : null}
         </View>
 
-        {showUpload ? (
+        {showClinicUpload ? (
           <View className="gap-gutter-md">
             <FormError message={error} />
             {submitting ? (
@@ -79,9 +103,30 @@ export default function PendingStatusScreen() {
             ) : (
               <DocumentUploadField
                 label="Upload clinic registration certificate"
-                onUploaded={(objectKey) => void handleUploaded(objectKey)}
+                onUploaded={(objectKey) => void handleClinicUploaded(objectKey)}
               />
             )}
+          </View>
+        ) : null}
+
+        {showConsultantUpload ? (
+          <View className="gap-gutter-md">
+            <FormError message={error} />
+            <DocumentUploadField
+              label="Upload DCI registration"
+              onUploaded={(objectKey) => setDciKey(objectKey)}
+            />
+            <DocumentUploadField
+              label="Upload MDS degree certificate"
+              onUploaded={(objectKey) => setMdsKey(objectKey)}
+            />
+            <Button
+              label="Submit for verification"
+              variant="consultant"
+              disabled={!dciKey || !mdsKey}
+              loading={submitting}
+              onPress={submitConsultant}
+            />
           </View>
         ) : null}
       </ScrollView>
