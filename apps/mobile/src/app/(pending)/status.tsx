@@ -30,7 +30,7 @@ export default function PendingStatusScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleUploaded = async (publicUrl: string) => {
+  const handleUploaded = async (objectKey: string) => {
     if (!supabase) {
       setError('Supabase is not configured.');
       return;
@@ -38,7 +38,7 @@ export default function PendingStatusScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      await submitClinicCertificate(supabase, publicUrl);
+      await submitClinicCertificate(supabase, objectKey);
       await refreshProfile();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not submit for review. Try again.');
@@ -79,7 +79,7 @@ export default function PendingStatusScreen() {
             ) : (
               <DocumentUploadField
                 label="Upload clinic registration certificate"
-                onUploaded={(url) => void handleUploaded(url)}
+                onUploaded={(objectKey) => void handleUploaded(objectKey)}
               />
             )}
           </View>

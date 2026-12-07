@@ -15,14 +15,13 @@ export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
 interface PresignResponse {
   uploadUrl: string;
-  publicUrl: string;
   key: string;
 }
 
 /**
  * Uploads a verification document to Cloudflare R2 via the `r2-presign` Edge
- * Function (which mints a short-lived presigned PUT URL) and returns the public
- * URL to persist. supabase-js attaches the user's JWT to the function call.
+ * Function (which mints a short-lived presigned PUT URL) and returns the private
+ * object key to persist. supabase-js attaches the user's JWT to the function call.
  */
 export async function uploadVerificationDocument(doc: PickedDocument): Promise<string> {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -44,5 +43,5 @@ export async function uploadVerificationDocument(doc: PickedDocument): Promise<s
   if (result.status < 200 || result.status >= 300) {
     throw new Error(`Upload failed (HTTP ${result.status}).`);
   }
-  return data.publicUrl;
+  return data.key;
 }

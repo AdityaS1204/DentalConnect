@@ -3,9 +3,12 @@
 // live only in this function's environment (Supabase secrets) — never in the
 // mobile app or the repo.
 //
+// The bucket stays PRIVATE: this returns the object key to persist, not a public
+// URL. An admin-facing presigned GET (built later) is how a reviewer reads it.
+//
 // Deploy:   supabase functions deploy r2-presign
 // Secrets:  supabase secrets set R2_ACCOUNT_ID=... R2_BUCKET=... \
-//             R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_PUBLIC_URL=...
+//             R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
 // (SUPABASE_URL / SUPABASE_ANON_KEY are injected by the platform.)
 import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
@@ -58,7 +61,6 @@ Deno.serve(async (req) => {
 
     const accountId = Deno.env.get('R2_ACCOUNT_ID')!;
     const bucket = Deno.env.get('R2_BUCKET')!;
-    const publicBase = Deno.env.get('R2_PUBLIC_URL')!.replace(/\/$/, '');
     const key = `verification/${user.id}/${crypto.randomUUID()}.${ext}`;
     const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`;
 
@@ -75,7 +77,7 @@ Deno.serve(async (req) => {
       aws: { signQuery: true },
     });
 
-    return json({ uploadUrl: signed.url, publicUrl: `${publicBase}/${key}`, key }, 200);
+    return json({ uploadUrl: signed.url, key }, 200);
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : 'Presign failed' }, 500);
   }

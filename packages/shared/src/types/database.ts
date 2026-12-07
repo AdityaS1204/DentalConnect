@@ -31,7 +31,7 @@ export type ClinicProfileRow = {
   num_chairs: string | null;
   equipment: string[];
   registration_id: string | null;
-  certificate_url: string | null;
+  certificate_key: string | null;
   latitude: number | null;
   longitude: number | null;
 };
@@ -58,16 +58,16 @@ export type Database = {
       };
       clinic_profiles: {
         Row: ClinicProfileRow;
-        // num_chairs/registration_id/certificate_url/lat/lng are nullable and
+        // num_chairs/registration_id/certificate_key/lat/lng are nullable and
         // equipment has a DB default, so all are optional on insert.
         Insert: Omit<
           ClinicProfileRow,
-          'num_chairs' | 'equipment' | 'registration_id' | 'certificate_url' | 'latitude' | 'longitude'
+          'num_chairs' | 'equipment' | 'registration_id' | 'certificate_key' | 'latitude' | 'longitude'
         > & {
           num_chairs?: string | null;
           equipment?: string[];
           registration_id?: string | null;
-          certificate_url?: string | null;
+          certificate_key?: string | null;
           latitude?: number | null;
           longitude?: number | null;
         };

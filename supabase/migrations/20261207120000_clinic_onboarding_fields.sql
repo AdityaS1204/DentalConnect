@@ -5,6 +5,7 @@ alter table public.clinic_profiles
   add column if not exists num_chairs text,
   add column if not exists equipment text[] not null default '{}',
   add column if not exists registration_id text,
-  add column if not exists certificate_url text,
+  -- R2 object key of the uploaded registration certificate (bucket stays private).
+  add column if not exists certificate_key text,
   add column if not exists latitude double precision,
   add column if not exists longitude double precision;

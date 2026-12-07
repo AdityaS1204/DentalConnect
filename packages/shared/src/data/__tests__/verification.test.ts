@@ -28,14 +28,14 @@ function makeClient(opts: MakeClientOpts = {}) {
 }
 
 describe('submitClinicCertificate', () => {
-  it('writes certificate_url then moves the profile to pending', async () => {
+  it('writes certificate_key then moves the profile to pending', async () => {
     const { client, calls } = makeClient();
-    await submitClinicCertificate(client, 'https://cdn.example/doc.pdf');
+    await submitClinicCertificate(client, 'verification/user-1/abc.pdf');
 
     expect(calls.updates).toEqual([
       {
         table: 'clinic_profiles',
-        patch: { certificate_url: 'https://cdn.example/doc.pdf' },
+        patch: { certificate_key: 'verification/user-1/abc.pdf' },
         eqCol: 'profile_id',
         eqVal: 'user-1',
       },

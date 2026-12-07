@@ -9,7 +9,7 @@ jest.mock('../supabase', () => ({
   supabase: {
     functions: {
       invoke: jest.fn(async () => ({
-        data: { uploadUrl: 'https://r2.example/put', publicUrl: 'https://cdn.example/x.pdf', key: 'k' },
+        data: { uploadUrl: 'https://r2.example/put', key: 'verification/u1/x.pdf' },
         error: null,
       })),
     },
@@ -35,7 +35,7 @@ describe('uploadVerificationDocument', () => {
       'file:///tmp/cert.pdf',
       expect.objectContaining({ httpMethod: 'PUT', headers: { 'Content-Type': 'application/pdf' } }),
     );
-    expect(url).toBe('https://cdn.example/x.pdf');
+    expect(url).toBe('verification/u1/x.pdf');
   });
 
   it('rejects a file larger than the cap before calling the network', async () => {

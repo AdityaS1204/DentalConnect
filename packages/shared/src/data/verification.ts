@@ -10,7 +10,7 @@ import type { DentalConnectClient } from '../client';
  */
 export async function submitClinicCertificate(
   client: DentalConnectClient,
-  certificateUrl: string,
+  certificateKey: string,
 ): Promise<void> {
   const {
     data: { user },
@@ -19,7 +19,7 @@ export async function submitClinicCertificate(
 
   const { error: certError } = await client
     .from('clinic_profiles')
-    .update({ certificate_url: certificateUrl })
+    .update({ certificate_key: certificateKey })
     .eq('profile_id', user.id);
   if (certError) throw certError;
 

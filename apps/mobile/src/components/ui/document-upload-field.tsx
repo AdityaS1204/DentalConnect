@@ -6,8 +6,8 @@ import { uploadVerificationDocument } from '@/lib/uploads';
 export interface DocumentUploadFieldProps {
   label: string;
   hint?: string;
-  /** Called with the stored public URL once the upload succeeds. */
-  onUploaded: (publicUrl: string, fileName: string) => void;
+  /** Called with the stored R2 object key once the upload succeeds. */
+  onUploaded: (objectKey: string, fileName: string) => void;
 }
 
 /** Pick a PDF/JPG/PNG and upload it to R2 via the presign Edge Function. */
@@ -30,7 +30,7 @@ export function DocumentUploadField({
     const asset = picked.assets[0];
     setStatus('uploading');
     try {
-      const url = await uploadVerificationDocument({
+      const objectKey = await uploadVerificationDocument({
         uri: asset.uri,
         name: asset.name ?? 'document',
         mimeType: asset.mimeType ?? 'application/octet-stream',
@@ -38,7 +38,7 @@ export function DocumentUploadField({
       });
       setFileName(asset.name ?? 'document');
       setStatus('done');
-      onUploaded(url, asset.name ?? 'document');
+      onUploaded(objectKey, asset.name ?? 'document');
     } catch (e) {
       setStatus('idle');
       setError(e instanceof Error ? e.message : 'Upload failed. Try again.');
