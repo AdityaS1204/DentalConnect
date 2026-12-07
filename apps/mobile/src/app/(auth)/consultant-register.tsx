@@ -69,10 +69,8 @@ export default function ConsultantRegisterScreen() {
       // Load the just-created profile so the pending screen shows the correct
       // role (the SIGNED_IN event raced ahead of the insert and left it null).
       await refreshProfile();
-      // Reset the stack to the pending screen. Relying on the guard flip alone
-      // strands the navigator on an unmatched route, because the register
-      // screen was pushed and gets removed when (auth) is no longer guarded.
-      router.replace('/status');
+      // The (auth) guard flips off; the navigator falls back to `/`, which
+      // redirects to the pending screen.
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
     }

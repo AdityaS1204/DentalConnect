@@ -47,8 +47,10 @@ function RootNavigator() {
         contentStyle: { backgroundColor: Brand.bg },
         animation: 'slide_from_right',
       }}>
+      {/* Always available: redirects to the right screen for the auth state. */}
+      <Stack.Screen name="index" />
+
       <Stack.Protected guard={!authed}>
-        <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
 

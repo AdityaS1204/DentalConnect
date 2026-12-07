@@ -10,6 +10,10 @@ jest.mock('expo-router', () => ({
 }));
 // Avoid loading the expo-sqlite shim / real client in tests.
 jest.mock('@/lib/supabase', () => ({ supabase: null, isSupabaseConfigured: false }));
+// The screen reads refreshProfile from the session context.
+jest.mock('@/lib/auth-context', () => ({
+  useSession: () => ({ refreshProfile: jest.fn() }),
+}));
 
 describe('ClinicRegisterScreen', () => {
   it('surfaces a field validation error when submitting an invalid email', async () => {
