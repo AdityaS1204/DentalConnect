@@ -6,3 +6,5 @@ export * from './data/auth';
 export * from './data/verification';
 export * from './data/admin';
 export * from './data/home';
+export * from './schemas/profile';
+export * from './data/profile';

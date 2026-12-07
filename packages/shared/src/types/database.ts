@@ -16,6 +16,8 @@ export type ProfileRow = {
   full_name: string;
   mobile: string;
   status: VerificationStatus;
+  /** Public URL of the profile photo in the `avatars` bucket. */
+  avatar_url: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -39,6 +41,7 @@ export type ClinicProfileRow = {
   certificate_key: string | null;
   latitude: number | null;
   longitude: number | null;
+  about: string | null;
 };
 
 export type ConsultantProfileRow = {
@@ -55,6 +58,8 @@ export type ConsultantProfileRow = {
   // R2 object keys of verification docs (bucket stays private).
   dci_doc_key: string | null;
   mds_doc_key: string | null;
+  bio: string | null;
+  services: string[];
 };
 
 export type Database = {
@@ -62,8 +67,9 @@ export type Database = {
     Tables: {
       profiles: {
         Row: ProfileRow;
-        Insert: Omit<ProfileRow, 'status' | 'created_at' | 'updated_at'> & {
+        Insert: Omit<ProfileRow, 'status' | 'avatar_url' | 'created_at' | 'updated_at'> & {
           status?: VerificationStatus;
+          avatar_url?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -76,8 +82,9 @@ export type Database = {
         // equipment has a DB default, so all are optional on insert.
         Insert: Omit<
           ClinicProfileRow,
-          'num_chairs' | 'equipment' | 'registration_id' | 'certificate_key' | 'latitude' | 'longitude'
+          'num_chairs' | 'equipment' | 'registration_id' | 'certificate_key' | 'latitude' | 'longitude' | 'about'
         > & {
+          about?: string | null;
           num_chairs?: string | null;
           equipment?: string[];
           registration_id?: string | null;
@@ -103,7 +110,11 @@ export type Database = {
           | 'dci_registration_no'
           | 'dci_doc_key'
           | 'mds_doc_key'
+          | 'bio'
+          | 'services'
         > & {
+          bio?: string | null;
+          services?: string[];
           dob?: string | null;
           gender?: string | null;
           specialty?: string | null;
