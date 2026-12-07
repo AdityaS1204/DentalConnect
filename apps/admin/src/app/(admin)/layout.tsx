@@ -1,4 +1,5 @@
 import { isCurrentUserAdmin } from "@dc/shared";
+import type { User } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -8,12 +9,24 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+
+  // Treat any missing session / auth error as unauthenticated. redirect() is
+  // kept OUTSIDE the try so its NEXT_REDIRECT control-flow isn't swallowed.
+  let user: User | null = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user ?? null;
+  } catch {
+    user = null;
+  }
   if (!user) redirect("/login");
 
-  const admin = await isCurrentUserAdmin(supabase);
+  let admin = false;
+  try {
+    admin = await isCurrentUserAdmin(supabase);
+  } catch {
+    admin = false;
+  }
   if (!admin) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">

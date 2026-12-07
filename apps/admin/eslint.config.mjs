@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local Vercel CLI build output (gitignored, never hand-edited).
+    ".vercel/**",
   ]),
 ]);
 
