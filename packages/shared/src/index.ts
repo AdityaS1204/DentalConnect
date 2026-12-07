@@ -5,3 +5,4 @@ export * from './client';
 export * from './data/auth';
 export * from './data/verification';
 export * from './data/admin';
+export * from './data/home';
