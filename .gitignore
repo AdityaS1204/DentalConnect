@@ -56,3 +56,5 @@ dental_connect_prd.md
 # supabase local artifacts (migrations ARE committed)
 supabase/.branches/
 supabase/.temp/
+supabase/.env*
+supabase/functions/**/.env*
