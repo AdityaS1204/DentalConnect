@@ -8,11 +8,13 @@
     "scheme": "dentalconnect",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.dentalconnect.app"
     },
     "android": {
+      "package": "com.dentalconnect.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#03603E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -38,6 +40,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Dental Connect uses your location to auto-fill your clinic or practice address during onboarding."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dental Connect needs access to your photos so you can set a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

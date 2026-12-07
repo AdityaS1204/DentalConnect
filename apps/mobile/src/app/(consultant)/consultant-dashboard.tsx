@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AppHeader, useAsyncValue } from '@/components/home';
+import { Avatar } from '@/components/profile';
 import { ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -16,11 +17,6 @@ const PRIMARY = '#006A3B';
 
 const goRequests = () => router.navigate('/consultant-requests');
 const goAvailability = () => router.navigate('/consultant-availability');
-
-function initials(name: string): string {
-  const parts = name.replace(/^dr\.?\s+/i, '').trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
-}
 
 /** Stitch "Consultant Home Dashboard". KPIs read 0 until consultation requests exist. */
 export default function ConsultantDashboardScreen() {
@@ -35,8 +31,9 @@ export default function ConsultantDashboardScreen() {
     <ScreenContainer edges={['top']}>
       <AppHeader roleLabel="Consultant" />
       <ScrollView className="flex-1 px-page-margin" contentContainerClassName="gap-section pb-section pt-gutter-lg">
-        {/* Greeting */}
-        <View className="flex-row items-center justify-between gap-gutter-md">
+        {/* Greeting: photo in front of the name */}
+        <View className="flex-row items-center gap-gutter-md">
+          <Avatar uri={profile?.avatar_url} name={name} size={56} />
           <View className="flex-1 gap-gutter-xs">
             <Text className="font-label text-label-md text-light-on-surface-variant">Welcome back</Text>
             <View className="flex-row items-center gap-1.5">
@@ -50,9 +47,6 @@ export default function ConsultantDashboardScreen() {
             {subtitle ? (
               <Text className="font-body text-body-sm text-light-on-surface-variant">{subtitle}</Text>
             ) : null}
-          </View>
-          <View className="h-12 w-12 items-center justify-center rounded-full border border-light-outline-variant/60 bg-light-primary-soft">
-            <Text className="font-headline text-title-md text-light-on-primary-soft">{initials(name)}</Text>
           </View>
         </View>
 
