@@ -21,9 +21,11 @@ import {
   TextField,
   UseCurrentLocationButton,
 } from '@/components/ui';
+import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 
 export default function ClinicRegisterScreen() {
+  const { refreshProfile } = useSession();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -61,7 +63,9 @@ export default function ClinicRegisterScreen() {
     }
     try {
       await signUpWithProfile(supabase, { role: 'clinic', ...values });
-      // Root layout gating redirects to the pending-verification screen.
+      // Load the just-created profile so root-layout gating routes to the
+      // pending screen (the SIGNED_IN event raced ahead of the insert).
+      await refreshProfile();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
     }

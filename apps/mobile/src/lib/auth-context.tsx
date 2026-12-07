@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -35,16 +36,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // Start "loaded" when Supabase isn't configured — there is no session to wait for.
   const [isLoading, setIsLoading] = useState(() => supabase != null);
 
+  // Monotonic token so a slow/earlier load (e.g. the SIGNED_IN event that fires
+  // mid sign-up, before the profiles row exists) can't overwrite a newer one.
+  const loadSeq = useRef(0);
   const loadProfile = useCallback(async () => {
     if (!supabase) {
       setProfile(null);
       return;
     }
+    const seq = ++loadSeq.current;
     try {
-      setProfile(await getSessionProfile(supabase));
+      const next = await getSessionProfile(supabase);
+      if (seq === loadSeq.current) setProfile(next);
     } catch (error) {
       console.warn('[auth] failed to load profile', error);
-      setProfile(null);
+      if (seq === loadSeq.current) setProfile(null);
     }
   }, []);
 

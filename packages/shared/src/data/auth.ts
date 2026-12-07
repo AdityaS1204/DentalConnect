@@ -106,11 +106,14 @@ export async function getSessionProfile(
   } = await client.auth.getSession();
   if (!session) return null;
 
+  // maybeSingle (not single): immediately after sign-up the SIGNED_IN auth
+  // event can fire before the profiles row is inserted, so 0 rows is a normal
+  // transient state (null), not an error.
   const { data, error } = await client
     .from('profiles')
     .select('*')
     .eq('id', session.user.id)
-    .single();
+    .maybeSingle();
   if (error) throw error;
   return data;
 }

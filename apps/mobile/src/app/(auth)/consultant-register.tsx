@@ -21,6 +21,7 @@ import {
   TextField,
   UseCurrentLocationButton,
 } from '@/components/ui';
+import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 
 const TRAVEL_RADIUS_LABELS: Record<string, string> = {
@@ -30,6 +31,7 @@ const TRAVEL_RADIUS_LABELS: Record<string, string> = {
 };
 
 export default function ConsultantRegisterScreen() {
+  const { refreshProfile } = useSession();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -64,7 +66,10 @@ export default function ConsultantRegisterScreen() {
     }
     try {
       await signUpWithProfile(supabase, { role: 'consultant', ...values });
-      // Root layout gating redirects to the pending-verification screen.
+      // Load the just-created profile so root-layout gating routes to the
+      // pending screen with the correct role (the SIGNED_IN event raced ahead
+      // of the insert and left profile null).
+      await refreshProfile();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
     }
