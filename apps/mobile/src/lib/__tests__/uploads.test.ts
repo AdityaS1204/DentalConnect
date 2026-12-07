@@ -46,6 +46,20 @@ describe('uploadVerificationDocument', () => {
     expect(FileSystem.uploadAsync).not.toHaveBeenCalled();
   });
 
+  it('surfaces the edge function status + error body instead of the generic message', async () => {
+    // supabase-js FunctionsHttpError: generic message, real Response on .context.
+    const httpError = Object.assign(new Error('Edge Function returned a non-2xx status code'), {
+      context: new Response(JSON.stringify({ error: 'Unsupported file type (pdf, jpg or png only)' }), {
+        status: 400,
+      }),
+    });
+    supabase.functions.invoke.mockResolvedValueOnce({ data: null, error: httpError });
+
+    await expect(uploadVerificationDocument(doc)).rejects.toThrow(
+      'Could not get an upload URL (HTTP 400): Unsupported file type (pdf, jpg or png only)',
+    );
+  });
+
   it('throws on a non-2xx upload response', async () => {
     FileSystem.uploadAsync.mockResolvedValueOnce({ status: 403 });
     await expect(uploadVerificationDocument(doc)).rejects.toThrow('Upload failed');
