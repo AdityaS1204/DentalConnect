@@ -66,10 +66,13 @@ export default function ConsultantRegisterScreen() {
     }
     try {
       await signUpWithProfile(supabase, { role: 'consultant', ...values });
-      // Load the just-created profile so root-layout gating routes to the
-      // pending screen with the correct role (the SIGNED_IN event raced ahead
-      // of the insert and left profile null).
+      // Load the just-created profile so the pending screen shows the correct
+      // role (the SIGNED_IN event raced ahead of the insert and left it null).
       await refreshProfile();
+      // Reset the stack to the pending screen. Relying on the guard flip alone
+      // strands the navigator on an unmatched route, because the register
+      // screen was pushed and gets removed when (auth) is no longer guarded.
+      router.replace('/status');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Registration failed. Try again.');
     }
