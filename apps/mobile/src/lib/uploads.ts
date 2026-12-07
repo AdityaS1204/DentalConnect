@@ -1,6 +1,3 @@
-// SDK 58 moved uploadAsync / FileSystemUploadType to the legacy entry point;
-// the new File/Directory API has no equivalent one-shot presigned PUT helper.
-import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './supabase';
 
 export interface PickedDocument {
@@ -55,13 +52,26 @@ export async function uploadVerificationDocument(doc: PickedDocument): Promise<s
   if (error) throw await describeFunctionError(error);
   if (!data?.uploadUrl) throw new Error('Could not get an upload URL.');
 
-  const result = await FileSystem.uploadAsync(data.uploadUrl, doc.uri, {
-    httpMethod: 'PUT',
-    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+  // Read the picked file with React Native's fetch, not expo-file-system: in
+  // Expo Go the DocumentPicker copy lives in the host app's shared cache, which
+  // Expo Go's scoped FilePermissionService marks unreadable ("isn't readable").
+  // RN's BlobModule reads local URIs via the ContentResolver instead.
+  let file: Blob;
+  try {
+    file = await (await fetch(doc.uri)).blob();
+  } catch (e) {
+    throw new Error(
+      `Could not read the selected file: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+
+  const res = await fetch(data.uploadUrl, {
+    method: 'PUT',
     headers: { 'Content-Type': doc.mimeType },
+    body: file,
   });
-  if (result.status < 200 || result.status >= 300) {
-    throw new Error(`Upload failed (HTTP ${result.status}).`);
+  if (!res.ok) {
+    throw new Error(`Upload failed (HTTP ${res.status}).`);
   }
   return data.key;
 }
