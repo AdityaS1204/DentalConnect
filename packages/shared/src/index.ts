@@ -8,3 +8,5 @@ export * from './data/admin';
 export * from './data/home';
 export * from './schemas/profile';
 export * from './data/profile';
+export * from './data/discovery';
+export * from './data/presence';

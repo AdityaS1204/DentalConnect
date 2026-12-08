@@ -67,6 +67,9 @@ export type ConsultantServices = z.infer<typeof consultantServicesSchema>;
 export const consultantLocationSchema = z.object({
   currentCity: z.string().trim().min(1, 'Base city is required'),
   travelRadiusKm: z.enum(CONSULTANT_TRAVEL_RADIUS_OPTIONS).optional(),
+  // Base coordinates from "Detect my base city"; drives distance-based discovery.
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
 });
 export type ConsultantLocation = z.infer<typeof consultantLocationSchema>;
 
@@ -85,6 +88,8 @@ export type ConsultantEditablePatch = Partial<
     | 'travel_radius_km'
     | 'bio'
     | 'services'
+    | 'base_latitude'
+    | 'base_longitude'
   >
 >;
 
@@ -108,10 +113,16 @@ export function consultantServicesToPatch(v: ConsultantServices): ConsultantEdit
 }
 
 export function consultantLocationToPatch(v: ConsultantLocation): ConsultantEditablePatch {
-  return {
+  const patch: ConsultantEditablePatch = {
     current_city: v.currentCity.trim(),
     travel_radius_km: v.travelRadiusKm ? Number(v.travelRadiusKm) : null,
   };
+  // Only overwrite the base point when the user re-detected their location.
+  if (v.latitude != null && v.longitude != null) {
+    patch.base_latitude = v.latitude;
+    patch.base_longitude = v.longitude;
+  }
+  return patch;
 }
 
 // --- Clinic -----------------------------------------------------------------

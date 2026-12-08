@@ -60,6 +60,50 @@ export type ConsultantProfileRow = {
   mds_doc_key: string | null;
   bio: string | null;
   services: string[];
+  /** Fixed base location (Profile → Locations "Detect"). */
+  base_latitude: number | null;
+  base_longitude: number | null;
+};
+
+/** "Available now" live location; written only via the set_my_presence RPC. */
+export type ConsultantPresenceRow = {
+  consultant_id: string;
+  available: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  updated_at: string;
+  expires_at: string | null;
+};
+
+export type SavedConsultantRow = {
+  clinic_id: string;
+  consultant_id: string;
+  created_at: string;
+};
+
+/** A specialist as a clinic sees them in search (search_consultants RPC). */
+export type ConsultantSearchResult = {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  specialty: string | null;
+  qualifications: string | null;
+  experience_years: number | null;
+  consultation_modes: string[];
+  current_city: string;
+  /** Rounded km to the nearer of base / live point; null when matched by city only. */
+  distance_km: number | null;
+  available_now: boolean;
+  /** Available now AND currently within their radius of this clinic. */
+  nearby_now: boolean;
+  is_saved: boolean;
+};
+
+/** Public specialist profile (get_consultant_public RPC). */
+export type ConsultantPublicProfile = ConsultantSearchResult & {
+  services: string[];
+  bio: string | null;
+  travel_radius_km: number | null;
 };
 
 export type Database = {
@@ -112,9 +156,13 @@ export type Database = {
           | 'mds_doc_key'
           | 'bio'
           | 'services'
+          | 'base_latitude'
+          | 'base_longitude'
         > & {
           bio?: string | null;
           services?: string[];
+          base_latitude?: number | null;
+          base_longitude?: number | null;
           dob?: string | null;
           gender?: string | null;
           specialty?: string | null;
@@ -129,6 +177,18 @@ export type Database = {
         Update: Partial<ConsultantProfileRow>;
         Relationships: [];
       };
+      consultant_presence: {
+        Row: ConsultantPresenceRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      saved_consultants: {
+        Row: SavedConsultantRow;
+        Insert: { clinic_id: string; consultant_id: string; created_at?: string };
+        Update: never;
+        Relationships: [];
+      };
       admins: {
         Row: AdminRow;
         Insert: Omit<AdminRow, 'created_at'> & { created_at?: string };
@@ -139,7 +199,25 @@ export type Database = {
     // Empty maps must be `{ [_ in never]: never }`, NOT `Record<string, never>`:
     // the latter's string index signature collapses `Tables & Views` to `never`.
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      search_consultants: {
+        Args: {
+          p_specialty?: string | null;
+          p_query?: string | null;
+          p_radius_km?: number | null;
+          p_available_only?: boolean;
+        };
+        Returns: ConsultantSearchResult[];
+      };
+      get_consultant_public: {
+        Args: { p_consultant_id: string };
+        Returns: ConsultantPublicProfile[];
+      };
+      set_my_presence: {
+        Args: { p_available: boolean; p_latitude?: number | null; p_longitude?: number | null };
+        Returns: ConsultantPresenceRow;
+      };
+    };
     Enums: {
       user_role: UserRole;
       verification_status: VerificationStatus;
