@@ -15,6 +15,7 @@ import React, { useEffect } from 'react';
 import { Brand } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/lib/auth-context';
 import { configureNotifications, usePushRegistration } from '@/lib/notifications';
+import { RealtimeProvider } from '@/lib/realtime';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 configureNotifications();
@@ -44,31 +45,33 @@ function RootNavigator() {
   usePushRegistration(authed && verified);
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: Brand.bg },
-        animation: 'slide_from_right',
-      }}>
-      {/* Always available: redirects to the right screen for the auth state. */}
-      <Stack.Screen name="index" />
+    <RealtimeProvider userId={authed && verified ? (session?.user.id ?? null) : null}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: Brand.bg },
+          animation: 'slide_from_right',
+        }}>
+        {/* Always available: redirects to the right screen for the auth state. */}
+        <Stack.Screen name="index" />
 
-      <Stack.Protected guard={!authed}>
-        <Stack.Screen name="(auth)" />
-      </Stack.Protected>
+        <Stack.Protected guard={!authed}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
 
-      <Stack.Protected guard={authed && !verified}>
-        <Stack.Screen name="(pending)" />
-      </Stack.Protected>
+        <Stack.Protected guard={authed && !verified}>
+          <Stack.Screen name="(pending)" />
+        </Stack.Protected>
 
-      <Stack.Protected guard={authed && verified && role === 'clinic'}>
-        <Stack.Screen name="(clinic)" />
-      </Stack.Protected>
+        <Stack.Protected guard={authed && verified && role === 'clinic'}>
+          <Stack.Screen name="(clinic)" />
+        </Stack.Protected>
 
-      <Stack.Protected guard={authed && verified && role === 'consultant'}>
-        <Stack.Screen name="(consultant)" />
-      </Stack.Protected>
-    </Stack>
+        <Stack.Protected guard={authed && verified && role === 'consultant'}>
+          <Stack.Screen name="(consultant)" />
+        </Stack.Protected>
+      </Stack>
+    </RealtimeProvider>
   );
 }
 

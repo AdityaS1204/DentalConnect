@@ -2,13 +2,23 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { toErrorMessage } from '@/lib/error-message';
+import { useRealtimeRefresh } from '@/lib/realtime';
+
+const REALTIME_DEBOUNCE_MS = 250;
 
 /**
  * Loads a value when the screen gains focus, again when the app returns to the
  * foreground, and (optionally) every `pollMs` while focused, so request feeds
  * stay live. `reload()` is for pull-to-refresh and after actions.
+ *
+ * `realtime`: `true` reloads on any live ping for this user (lists); a
+ * consultation id reloads only on pings about it (detail screens). Both also
+ * reload after a reconnect. With realtime on, `pollMs` is just a safety net.
  */
-export function useLiveValue<T>(load: () => Promise<T>, opts: { pollMs?: number; errorMessage?: string } = {}) {
+export function useLiveValue<T>(
+  load: () => Promise<T>,
+  opts: { pollMs?: number; errorMessage?: string; realtime?: true | string } = {},
+) {
   const [value, setValue] = useState<T | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -61,6 +71,21 @@ export function useLiveValue<T>(load: () => Promise<T>, opts: { pollMs?: number;
     });
     return () => sub.remove();
   }, [run]);
+
+  // Realtime pings: reload while focused (focus itself reloads otherwise).
+  // Bursts (e.g. a selection notifying several parties) collapse into one load.
+  const burst = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (burst.current) clearTimeout(burst.current);
+  }, []);
+  useRealtimeRefresh(
+    () => {
+      if (opts.realtime === undefined || !focused.current) return;
+      if (burst.current) clearTimeout(burst.current);
+      burst.current = setTimeout(() => void run(), REALTIME_DEBOUNCE_MS);
+    },
+    typeof opts.realtime === 'string' ? opts.realtime : null,
+  );
 
   return { value, isLoading, refreshing, error, reload: () => run(true) };
 }
