@@ -12,3 +12,4 @@ export * from './data/discovery';
 export * from './data/presence';
 export * from './schemas/consultation';
 export * from './data/consultations';
+export * from './data/notifications';

@@ -108,6 +108,7 @@ export type ConsultantPublicProfile = ConsultantSearchResult & {
 
 export type ConsultationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
 export type ConsultationMode = 'online' | 'onsite';
+export type PushPlatform = 'ios' | 'android';
 
 export type ConsultationRequestRow = {
   id: string;
@@ -280,6 +281,8 @@ export type Database = {
       respond_to_consultation: { Args: { p_id: string; p_accept: boolean }; Returns: ConsultationStatus };
       cancel_consultation: { Args: { p_id: string }; Returns: undefined };
       complete_consultation: { Args: { p_id: string }; Returns: undefined };
+      register_push_token: { Args: { p_token: string; p_platform: PushPlatform }; Returns: undefined };
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined };
       set_my_presence: {
         Args: { p_available: boolean; p_latitude?: number | null; p_longitude?: number | null };
         Returns: ConsultantPresenceRow;
