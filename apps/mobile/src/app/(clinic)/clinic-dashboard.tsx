@@ -1,4 +1,4 @@
-import { getMyClinicSummary } from '@dc/shared';
+import { countSavedConsultants, getMyClinicSummary, searchConsultants } from '@dc/shared';
 import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
 import { BookmarkIcon } from '@solar-icons/react-native/linear/bookmark';
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AppHeader, useAsyncValue } from '@/components/home';
+import { useFocusedValue } from '@/components/profile';
 import { ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -37,8 +38,22 @@ export default function ClinicDashboardScreen() {
     supabase ? getMyClinicSummary(supabase) : Promise.resolve(null),
   );
 
+  // Refreshed on focus so saving a specialist updates the Saved tile.
+  const { value: stats } = useFocusedValue(async () => {
+    if (!supabase) return null;
+    const [nearby, saved] = await Promise.all([
+      searchConsultants(supabase, {}),
+      countSavedConsultants(supabase),
+    ]);
+    return { nearby: nearby.length, saved };
+  });
+
   const clinicName = clinic?.clinicName ?? profile?.full_name ?? 'Your clinic';
-  const nearCity = clinic?.city ? `Verified specialists near ${clinic.city}` : 'Verified specialists near you';
+  const where = clinic?.city ? `near ${clinic.city}` : 'near you';
+  const nearCity = stats ? `${stats.nearby} verified ${where}` : `Verified specialists ${where}`;
+  const savedDetail = !stats?.saved
+    ? 'No saved specialists'
+    : `${stats.saved} ${stats.saved === 1 ? 'specialist' : 'specialists'}`;
 
   return (
     <ScreenContainer edges={['top']}>
@@ -83,7 +98,7 @@ export default function ClinicDashboardScreen() {
         {/* Activity summary strip */}
         <View className="flex-row gap-gutter-md">
           <SummaryTile Icon={CalendarIcon} title="My Consults" detail="No active cases" onPress={goRequests} />
-          <SummaryTile Icon={BookmarkIcon} title="Saved" detail="No saved specialists" onPress={() => goSearch()} />
+          <SummaryTile Icon={BookmarkIcon} title="Saved" detail={savedDetail} onPress={() => goSearch()} />
         </View>
 
         {/* Browse by specialty */}

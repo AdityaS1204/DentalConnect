@@ -32,6 +32,8 @@ jest.mock('@dc/shared', () => ({
   ...(jest.requireActual('@dc/shared') as object),
   getMyClinicSummary: jest.fn(async () => ({ clinicName: 'Advance Dental Clinic', city: 'Pune' })),
   getMyConsultantSummary: jest.fn(async () => ({ specialty: 'Endodontist', city: 'Pune' })),
+  searchConsultants: jest.fn(async () => [{ id: 'a' }, { id: 'b' }, { id: 'c' }]),
+  countSavedConsultants: jest.fn(async () => 2),
 }));
 
 function SearchStub() {
@@ -66,7 +68,8 @@ describe('clinic home shell', () => {
   it('shows the clinic name and city from the clinic profile', async () => {
     const view = await mount();
     await waitFor(() => expect(view.getByText('Advance Dental Clinic')).toBeTruthy());
-    expect(view.getByText('Verified specialists near Pune')).toBeTruthy();
+    await waitFor(() => expect(view.getByText('3 verified near Pune')).toBeTruthy());
+    expect(view.getByText('2 specialists')).toBeTruthy();
     expect(view.getByText('No upcoming visits')).toBeTruthy();
   });
 
