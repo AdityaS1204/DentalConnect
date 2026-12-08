@@ -11,11 +11,13 @@ import {
   consultationMeta,
   consultationRequestSchema,
   consultationStatusChip,
+  consultantKpis,
   filterClinicConsultations,
   filterConsultantRequests,
   findTreatment,
   formatDateTime,
   formatRelativeDay,
+  nextUpcomingConsultation,
   treatmentLabel,
 } from '../../schemas/consultation';
 import type { DentalConnectClient } from '../../client';
@@ -199,5 +201,37 @@ describe('consultation display helpers', () => {
     const open = row({ id: 'o', created_at: '2026-11-21T10:00:00Z' });
     expect(filterConsultantRequests([a, b, c], [open], 'new').map((r) => r.id)).toEqual(['o', 'a']);
     expect(filterConsultantRequests([a, b, c], [open], 'completed').map((r) => r.id)).toEqual(['c']);
+  });
+});
+
+describe('home summaries', () => {
+  const now = new Date('2026-11-24T06:00:00Z');
+  const future = '2026-11-25T06:00:00Z';
+  const past = '2026-11-20T06:00:00Z';
+
+  it('consultantKpis counts new (open + pending direct), upcoming and completed', () => {
+    const mine = [
+      row({ id: 'p', status: 'pending', is_open: false }),
+      row({ id: 'a1', status: 'accepted', preferred_at: future }),
+      row({ id: 'a2', status: 'accepted', preferred_at: past }),
+      row({ id: 'c', status: 'completed' }),
+      row({ id: 'd', status: 'declined' }),
+    ];
+    expect(consultantKpis(mine, [row({ id: 'o1' }), row({ id: 'o2' })], now)).toEqual({
+      newRequests: 3,
+      upcoming: 1,
+      completed: 1,
+    });
+  });
+
+  it('nextUpcomingConsultation picks the soonest future accepted visit', () => {
+    const rows = [
+      row({ id: 'late', status: 'accepted', preferred_at: '2026-11-30T06:00:00Z' }),
+      row({ id: 'soon', status: 'accepted', preferred_at: future }),
+      row({ id: 'old', status: 'accepted', preferred_at: past }),
+      row({ id: 'pend', status: 'pending', preferred_at: '2026-11-24T07:00:00Z' }),
+    ];
+    expect(nextUpcomingConsultation(rows, now)?.id).toBe('soon');
+    expect(nextUpcomingConsultation([], now)).toBeNull();
   });
 });

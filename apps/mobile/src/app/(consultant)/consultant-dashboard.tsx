@@ -1,4 +1,4 @@
-import { getMyConsultantSummary } from '@dc/shared';
+import { consultantKpis, getMyConsultantSummary, listMyConsultations, listOpenRequests } from '@dc/shared';
 import { VerifiedCheckIcon } from '@solar-icons/react-native/bold/verified-check';
 import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
 import { ArrowRightIcon } from '@solar-icons/react-native/linear/arrow-right';
@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AppHeader, AvailableNowCard, useAsyncValue } from '@/components/home';
-import { Avatar } from '@/components/profile';
+import { Avatar, useFocusedValue } from '@/components/profile';
 import { ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -18,12 +18,18 @@ const PRIMARY = '#006A3B';
 const goRequests = () => router.navigate('/consultant-requests');
 const goAvailability = () => router.navigate('/consultant-availability');
 
-/** Stitch "Consultant Home Dashboard". KPIs read 0 until consultation requests exist. */
+/** Stitch "Consultant Home Dashboard". */
 export default function ConsultantDashboardScreen() {
   const { profile } = useSession();
   const { value: summary } = useAsyncValue(() =>
     supabase ? getMyConsultantSummary(supabase) : Promise.resolve(null),
   );
+  // Refreshed on focus so accepting / completing a case updates the KPIs.
+  const { value: kpis } = useFocusedValue(async () => {
+    if (!supabase) return null;
+    const [mine, open] = await Promise.all([listMyConsultations(supabase), listOpenRequests(supabase)]);
+    return consultantKpis(mine, open);
+  });
   const name = profile?.full_name ?? 'Specialist';
   const subtitle = [summary?.specialty, summary?.city].filter(Boolean).join(' · ');
 
@@ -52,9 +58,9 @@ export default function ConsultantDashboardScreen() {
 
         {/* KPI strip */}
         <View className="flex-row gap-gutter-sm">
-          <Kpi value={0} label="New Requests" highlight />
-          <Kpi value={0} label="Upcoming" />
-          <Kpi value={0} label="Completed" />
+          <Kpi value={kpis?.newRequests ?? 0} label="New Requests" highlight />
+          <Kpi value={kpis?.upcoming ?? 0} label="Upcoming" />
+          <Kpi value={kpis?.completed ?? 0} label="Completed" />
         </View>
 
         {/* Hybrid service area: live location while on */}

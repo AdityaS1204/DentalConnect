@@ -138,3 +138,13 @@ export function nextUpcomingConsultation(rows: ConsultationView[], now = new Dat
       .sort((a, b) => a.preferred_at.localeCompare(b.preferred_at))[0] ?? null
   );
 }
+
+/** Specialist Home KPIs: New (open near me + pending direct), Upcoming (accepted, not past), Completed. */
+export function consultantKpis(mine: ConsultationView[], open: ConsultationView[], now = new Date()) {
+  return {
+    newRequests: open.length + mine.filter((r) => r.status === 'pending').length,
+    upcoming: mine.filter((r) => r.status === 'accepted' && new Date(r.preferred_at).getTime() >= now.getTime())
+      .length,
+    completed: mine.filter((r) => r.status === 'completed').length,
+  };
+}
