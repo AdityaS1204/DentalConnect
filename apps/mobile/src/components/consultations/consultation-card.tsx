@@ -2,7 +2,10 @@ import {
   consultationStatusChip,
   formatRelativeDay,
   MODE_LABEL,
+  reactionChip,
   type ConsultationView,
+  type MyReaction,
+  type ReactionStatus,
   type StatusTone,
 } from '@dc/shared';
 import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
@@ -43,12 +46,18 @@ export function ConsultationStatusPill({
   status,
   viewer,
   large,
+  reaction,
 }: {
   status: ConsultationView['status'];
   viewer: 'clinic' | 'consultant';
   large?: boolean;
+  /** My response to an open request; shown instead of the request status while it matters. */
+  reaction?: ReactionStatus | null;
 }) {
-  const chip = consultationStatusChip(status, viewer);
+  const chip =
+    reaction && reaction !== 'selected' && reaction !== 'withdrawn'
+      ? reactionChip(reaction)
+      : consultationStatusChip(status, viewer);
   const [bg, fg] = TONES[chip.tone].split(' ');
   return (
     <View
@@ -113,7 +122,11 @@ export function ConsultationCard({
             <Text className="shrink font-headline text-title-md text-light-on-surface" numberOfLines={1}>
               {item.treatment}
             </Text>
-            <ConsultationStatusPill status={item.status} viewer={viewer} />
+            <ConsultationStatusPill
+              status={item.status}
+              viewer={viewer}
+              reaction={(item as Partial<MyReaction>).reaction_status}
+            />
           </View>
           <Text className="font-body text-body-sm text-light-on-surface-variant" numberOfLines={1}>
             {subtitle}

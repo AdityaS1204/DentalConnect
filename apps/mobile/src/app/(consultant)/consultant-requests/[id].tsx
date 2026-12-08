@@ -1,4 +1,13 @@
-import { completeConsultation, getConsultation, respondToConsultation, type ConsultationView } from '@dc/shared';
+import {
+  completeConsultation,
+  getConsultation,
+  getMyReaction,
+  reactToRequest,
+  respondToConsultation,
+  withdrawReaction,
+  type ConsultationView,
+  type ReactionStatus,
+} from '@dc/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -17,13 +26,25 @@ import { supabase } from '@/lib/supabase';
 
 const back = () => (router.canGoBack() ? router.back() : router.navigate('/consultant-requests'));
 
+type Loaded = { c: ConsultationView; reaction: ReactionStatus | null } | null;
+
+async function load(id: string | undefined): Promise<Loaded> {
+  if (!supabase || !id) return null;
+  const [c, mine] = await Promise.all([getConsultation(supabase, id), getMyReaction(supabase, id)]);
+  // A case that went to someone else is no longer visible as a request, but my
+  // response to it is: show that instead of "not found".
+  const shown = c ?? mine;
+  return shown ? { c: shown, reaction: mine?.reaction_status ?? null } : null;
+}
+
 /** Stitch "Request Details" (specialist view). */
 export default function RequestDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { value, isLoading, refreshing, error, reload } = useLiveValue(
-    () => (supabase && id ? getConsultation(supabase, id) : Promise.resolve(null)),
-    { errorMessage: 'Could not load this request.' },
-  );
+  const { value, isLoading, refreshing, error, reload } = useLiveValue(() => load(id), {
+    pollMs: 120_000,
+    realtime: id,
+    errorMessage: 'Could not load this request.',
+  });
 
   return (
     <ScreenContainer edges={['top', 'bottom']}>
@@ -37,35 +58,62 @@ export default function RequestDetailsScreen() {
           <FormError message={error} />
           <Text className="font-title text-title-md text-light-on-surface">Request no longer available</Text>
           <Text className="text-center font-body text-body-sm text-light-on-surface-variant">
-            Another specialist may have accepted it, or the clinic cancelled it.
+            The clinic may have chosen a specialist or cancelled it.
           </Text>
         </View>
       ) : (
-        <Details c={value} refreshing={refreshing} onRefresh={reload} />
+        <Details c={value.c} reaction={value.reaction} refreshing={refreshing} onRefresh={reload} />
       )}
     </ScreenContainer>
   );
 }
 
-function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing: boolean; onRefresh: () => void }) {
-  const [busy, setBusy] = useState<'accept' | 'decline' | 'complete' | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const isOpen = c.is_open && !c.consultant_id;
+type Action = 'interested' | 'not-interested' | 'withdraw' | 'accept' | 'decline' | 'complete';
 
-  const act = async (kind: 'accept' | 'decline' | 'complete') => {
+function Details({
+  c,
+  reaction,
+  refreshing,
+  onRefresh,
+}: {
+  c: ConsultationView;
+  reaction: ReactionStatus | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const [busy, setBusy] = useState<Action | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const openPending = c.is_open && c.status === 'pending' && !c.consultant_id;
+  const interested = openPending && reaction === 'interested';
+  const filled = reaction === 'filled';
+  const directPending = !c.is_open && c.status === 'pending';
+
+  const act = async (kind: Action) => {
     if (!supabase) return;
     setBusy(kind);
     setError(null);
     try {
-      if (kind === 'complete') {
-        await completeConsultation(supabase, c.id);
-        onRefresh();
-      } else {
-        await respondToConsultation(supabase, c.id, kind === 'accept');
-        // Declining an open request only hides it from me.
-        if (kind === 'decline') back();
-        else onRefresh();
+      switch (kind) {
+        case 'interested':
+          await reactToRequest(supabase, c.id);
+          break;
+        case 'withdraw':
+          await withdrawReaction(supabase, c.id);
+          break;
+        case 'not-interested':
+          // Hides this open request from my feed.
+          await respondToConsultation(supabase, c.id, false);
+          back();
+          return;
+        case 'accept':
+        case 'decline':
+          await respondToConsultation(supabase, c.id, kind === 'accept');
+          break;
+        case 'complete':
+          await completeConsultation(supabase, c.id);
+          break;
       }
+      onRefresh();
     } catch (e) {
       setError(toErrorMessage(e, 'Could not update this request.'));
       onRefresh();
@@ -83,71 +131,118 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
         {/* Procedure & referring clinic card */}
         <View className="flex-row items-center justify-between gap-gutter-md rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
           <View className="flex-1 flex-row items-center gap-gutter-md">
-            <SpecialtyTile specialty={c.specialty} size={48} />
+            <SpecialtyTile specialty={c.specialty} size={48} muted={filled} />
             <View className="flex-1">
               <Text className="font-headline text-title-lg text-light-on-surface">{c.treatment}</Text>
               <Text className="font-body text-body-sm text-light-on-surface-variant">{c.clinic_name ?? 'Clinic'}</Text>
             </View>
           </View>
-          <ConsultationStatusPill status={c.status} viewer="consultant" large />
+          <ConsultationStatusPill status={c.status} viewer="consultant" reaction={reaction} large />
         </View>
 
-        {isOpen ? (
-          <View className="rounded-lg bg-light-primary-soft p-gutter-md">
-            <Text className="font-body text-body-sm text-light-on-primary-soft">
-              Open request to {c.specialty.toLowerCase()}s near {c.clinic_city ?? 'this clinic'}. The first specialist
-              to accept takes the case.
-            </Text>
-          </View>
+        {filled ? (
+          <Banner tone="neutral">
+            Position filled. {c.clinic_name ?? 'The clinic'} went with another specialist for this case. Thanks for
+            your interest — more cases near you are on the way.
+          </Banner>
+        ) : interested ? (
+          <Banner tone="primary">
+            Interest sent. {c.clinic_name ?? 'The clinic'} is reviewing interested specialists and will choose one.
+            We&apos;ll let you know either way.
+          </Banner>
+        ) : reaction === 'selected' && c.status === 'accepted' ? (
+          <Banner tone="success">You&apos;ve been selected for this case.</Banner>
+        ) : openPending ? (
+          <Banner tone="primary">
+            Open request — not specific to you. Several {c.specialty.toLowerCase()}s near{' '}
+            {c.clinic_city ?? 'this clinic'} can show interest; the clinic will choose one.
+          </Banner>
         ) : null}
 
         {/* Clinic address matters for on-site visits and once you've taken the case. */}
         <LogisticsCard c={c} showLocation={c.mode === 'onsite' || c.status === 'accepted'} />
         <CaseDescription text={c.description} />
-        <AttachmentsSection c={c} />
+        {filled ? null : <AttachmentsSection c={c} />}
         <FormError message={error} />
       </ScrollView>
 
-      {c.status === 'pending' ? (
-        <View className="flex-row gap-gutter-md border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-          <Pressable
-            onPress={() => void act('decline')}
-            disabled={busy != null}
-            accessibilityRole="button"
-            className="flex-1 items-center justify-center rounded-full bg-light-error-container px-gutter-md py-gutter-md">
-            {busy === 'decline' ? (
-              <ActivityIndicator color="#93000A" />
-            ) : (
-              <Text className="font-label text-label-lg text-light-on-error-container">Decline</Text>
-            )}
-          </Pressable>
-          <Pressable
-            onPress={() => void act('accept')}
-            disabled={busy != null}
-            accessibilityRole="button"
-            className="flex-1 items-center justify-center rounded-full bg-light-primary px-gutter-md py-gutter-md">
-            {busy === 'accept' ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text className="font-label text-label-lg text-light-on-primary">Accept Case</Text>
-            )}
-          </Pressable>
-        </View>
-      ) : c.status === 'accepted' ? (
-        <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-          <Pressable
-            onPress={() => void act('complete')}
-            disabled={busy != null}
-            accessibilityRole="button"
-            className="items-center justify-center rounded-full bg-light-primary px-gutter-md py-gutter-md">
-            {busy === 'complete' ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text className="font-label text-label-lg text-light-on-primary">Mark as Completed</Text>
-            )}
-          </Pressable>
-        </View>
+      {filled ? null : interested ? (
+        <Footer>
+          <ActionButton label="Withdraw Interest" kind="withdraw" variant="outline" busy={busy} onPress={act} />
+        </Footer>
+      ) : openPending ? (
+        <Footer>
+          <ActionButton label="Not Interested" kind="not-interested" variant="danger" busy={busy} onPress={act} />
+          <ActionButton label="I'm Interested" kind="interested" variant="primary" busy={busy} onPress={act} />
+        </Footer>
+      ) : directPending ? (
+        <Footer>
+          <ActionButton label="Decline" kind="decline" variant="danger" busy={busy} onPress={act} />
+          <ActionButton label="Accept Case" kind="accept" variant="primary" busy={busy} onPress={act} />
+        </Footer>
+      ) : c.status === 'accepted' && c.consultant_id ? (
+        <Footer>
+          <ActionButton label="Mark as Completed" kind="complete" variant="primary" busy={busy} onPress={act} />
+        </Footer>
       ) : null}
     </>
+  );
+}
+
+const BANNER = {
+  primary: ['bg-light-primary-soft', 'text-light-on-primary-soft'],
+  success: ['bg-success-container', 'text-on-success-container'],
+  neutral: ['bg-light-surface-container', 'text-light-on-surface-variant'],
+} as const;
+
+function Banner({ tone, children }: { tone: keyof typeof BANNER; children: React.ReactNode }) {
+  const [bg, fg] = BANNER[tone];
+  return (
+    <View className={`rounded-lg p-gutter-md ${bg}`}>
+      <Text className={`font-body text-body-sm ${fg}`}>{children}</Text>
+    </View>
+  );
+}
+
+function Footer({ children }: { children: React.ReactNode }) {
+  return (
+    <View className="flex-row gap-gutter-md border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
+      {children}
+    </View>
+  );
+}
+
+const BUTTON = {
+  primary: ['bg-light-primary', 'text-light-on-primary', '#FFFFFF'],
+  danger: ['bg-light-error-container', 'text-light-on-error-container', '#93000A'],
+  outline: ['border border-light-outline-variant bg-light-surface-container-lowest', 'text-light-primary', '#006A3B'],
+} as const;
+
+function ActionButton({
+  label,
+  kind,
+  variant,
+  busy,
+  onPress,
+}: {
+  label: string;
+  kind: Action;
+  variant: keyof typeof BUTTON;
+  busy: Action | null;
+  onPress: (kind: Action) => void;
+}) {
+  const [bg, fg, spinner] = BUTTON[variant];
+  return (
+    <Pressable
+      onPress={() => onPress(kind)}
+      disabled={busy != null}
+      accessibilityRole="button"
+      className={`flex-1 items-center justify-center rounded-full px-gutter-md py-gutter-md ${bg}`}>
+      {busy === kind ? (
+        <ActivityIndicator color={spinner} />
+      ) : (
+        <Text className={`font-label text-label-lg ${fg}`}>{label}</Text>
+      )}
+    </Pressable>
   );
 }

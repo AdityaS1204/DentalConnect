@@ -3,7 +3,7 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import React from 'react';
 import { Text } from 'react-native';
-import { formatTime, type ConsultationView } from '@dc/shared';
+import { formatTime, type ConsultationView, type RequestReaction } from '@dc/shared';
 import * as shared from '@dc/shared';
 import ClinicRequestsLayout from '@/app/(clinic)/clinic-requests/_layout';
 import ConsultationDetailsScreen from '@/app/(clinic)/clinic-requests/[id]';
@@ -60,6 +60,8 @@ const mockRows: ConsultationView[] = [
   },
 ];
 
+let mockReactions: RequestReaction[] = [];
+
 jest.mock('@/lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: true }));
 jest.mock('@/lib/case-images', () => ({
   pickCaseImages: jest.fn(async () => ({
@@ -74,6 +76,8 @@ jest.mock('@dc/shared', () => ({
   listMyConsultations: jest.fn(async () => mockRows),
   getConsultation: jest.fn(async (_c: unknown, id: string) => mockRows.find((r) => r.id === id) ?? null),
   cancelConsultation: jest.fn(async () => {}),
+  listRequestReactions: jest.fn(async () => mockReactions),
+  assignConsultant: jest.fn(async () => {}),
   createConsultationRequest: jest.fn(async () => 'new-id'),
   getMyClinicProfile: jest.fn(async () => ({
     clinic_name: 'Advance Dental Clinic',
@@ -91,6 +95,7 @@ jest.mock('@dc/shared', () => ({
 
 const create = shared.createConsultationRequest as unknown as jest.Mock;
 const cancel = shared.cancelConsultation as unknown as jest.Mock;
+const assign = shared.assignConsultant as unknown as jest.Mock;
 const upload = caseImages.uploadCaseImages as unknown as jest.Mock;
 
 const stub = (label: string) => {
@@ -107,6 +112,7 @@ const mount = (initialUrl = '/clinic-requests') =>
       'clinic-requests/index': MyConsultationsScreen,
       'clinic-requests/new': NewConsultationRoute,
       'clinic-requests/[id]': ConsultationDetailsScreen,
+      'clinic-search/[id]': stub('PROFILE'),
     },
     { initialUrl },
   );
@@ -114,6 +120,8 @@ const mount = (initialUrl = '/clinic-requests') =>
 beforeEach(() => {
   create.mockClear();
   cancel.mockClear();
+  assign.mockClear();
+  mockReactions = [];
   upload.mockClear();
 });
 
@@ -242,10 +250,62 @@ describe('Consultation Details (clinic)', () => {
     expect(cancel).toHaveBeenCalledWith({}, 'r1');
   });
 
-  it('open request shows it is waiting for a specialist', async () => {
+  it('open request with no interest yet explains specialists have been told', async () => {
     const view = await mount('/clinic-requests/r3');
     await waitFor(() => expect(view.getByText('Open request · Prosthodontist')).toBeTruthy());
-    expect(view.getByText(/Waiting for a nearby prosthodontist to accept/)).toBeTruthy();
+    expect(view.getByText(/Review them below and select one/)).toBeTruthy();
+    await waitFor(() => expect(view.getByText('No one yet')).toBeTruthy());
+  });
+
+  it('open request: lists interested specialists and selects one after confirming', async () => {
+    mockReactions = [
+      {
+        id: 'sp9',
+        full_name: 'Dr. Kavya Rao',
+        avatar_url: null,
+        specialty: 'Prosthodontist',
+        qualifications: 'MDS Prosthodontics',
+        experience_years: 7,
+        consultation_modes: ['On-site clinic visit'],
+        current_city: 'Pune',
+        distance_km: 3.2,
+        available_now: false,
+        nearby_now: false,
+        is_saved: false,
+        services: [],
+        bio: null,
+        travel_radius_km: 20,
+        in_service_area: true,
+        reaction_status: 'interested',
+        reacted_at: base.created_at,
+      },
+    ];
+    const view = await mount('/clinic-requests/r3');
+    await waitFor(() => expect(view.getByText('Interested Specialists (1)')).toBeTruthy());
+    expect(view.getByText('Dr. Kavya Rao')).toBeTruthy();
+    expect(view.getByText('Prosthodontist · 3.2 km · 7 yrs exp')).toBeTruthy();
+    expect(view.getByText('MDS Prosthodontics')).toBeTruthy();
+
+    await fireEvent.press(view.getByLabelText('Select Dr. Kavya Rao'));
+    expect(view.getByText(/Give this case to Dr. Kavya Rao\?/)).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByLabelText('Confirm Dr. Kavya Rao'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith({}, 'r3', 'sp9'));
+  });
+
+  it('View Profile opens the specialist profile', async () => {
+    mockReactions = [
+      {
+        id: 'sp9', full_name: 'Dr. Kavya Rao', avatar_url: null, specialty: 'Prosthodontist', qualifications: null,
+        experience_years: null, consultation_modes: [], current_city: 'Pune', distance_km: null, available_now: false,
+        nearby_now: false, is_saved: false, services: [], bio: null, travel_radius_km: null, in_service_area: true,
+        reaction_status: 'interested', reacted_at: base.created_at,
+      },
+    ];
+    const view = await mount('/clinic-requests/r3');
+    await waitFor(() => expect(view.getByLabelText("View Dr. Kavya Rao's profile")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("View Dr. Kavya Rao's profile"));
+    expect(view.getPathname()).toBe('/clinic-search/sp9');
   });
 
   it('accepted: Message / Reschedule bar (coming next)', async () => {

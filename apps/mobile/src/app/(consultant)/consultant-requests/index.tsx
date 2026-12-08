@@ -1,6 +1,7 @@
 import {
   filterConsultantRequests,
   listMyConsultations,
+  listMyReactions,
   listOpenRequests,
   type ConsultantRequestFilter,
 } from '@dc/shared';
@@ -12,15 +13,19 @@ import { ContextualHeader } from '@/components/profile';
 import { FormError, ScreenContainer } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
-/** How often the open-request feed refreshes while this screen is open. */
-const FEED_POLL_MS = 20_000;
+/** Safety-net refresh; realtime pings drive normal updates. */
+const FEED_POLL_MS = 120_000;
 
 const EMPTY: Record<ConsultantRequestFilter, { title: string; body: string }> = {
   new: {
     title: 'No new requests',
     body: 'Requests from clinics in your service area appear here. Turn on “Available now” on Home to also see clinics near where you are.',
   },
-  accepted: { title: 'No accepted cases', body: 'Cases you accept appear here.' },
+  interested: {
+    title: 'No responses yet',
+    body: 'Open requests you show interest in appear here while the clinic decides.',
+  },
+  accepted: { title: 'No accepted cases', body: 'Cases you accept or are selected for appear here.' },
   completed: { title: 'No completed cases yet', body: 'Finished consultations appear here.' },
 };
 
@@ -29,19 +34,26 @@ export default function ConsultationRequestsScreen() {
   const [tab, setTab] = useState<ConsultantRequestFilter>('new');
   const { value, isLoading, refreshing, error, reload } = useLiveValue(
     async () => {
-      if (!supabase) return { mine: [], open: [] };
-      const [mine, open] = await Promise.all([listMyConsultations(supabase), listOpenRequests(supabase)]);
-      return { mine, open };
+      if (!supabase) return { mine: [], open: [], reactions: [] };
+      const [mine, open, reactions] = await Promise.all([
+        listMyConsultations(supabase),
+        listOpenRequests(supabase),
+        listMyReactions(supabase),
+      ]);
+      return { mine, open, reactions };
     },
-    { pollMs: FEED_POLL_MS, errorMessage: 'Could not load requests.' },
+    { pollMs: FEED_POLL_MS, realtime: true, errorMessage: 'Could not load requests.' },
   );
   const mine = value?.mine ?? [];
   const open = value?.open ?? [];
-  const newCount = filterConsultantRequests(mine, open, 'new').length;
-  const rows = filterConsultantRequests(mine, open, tab);
+  const reactions = value?.reactions ?? [];
+  const newCount = filterConsultantRequests(mine, open, 'new', reactions).length;
+  const interestedCount = reactions.filter((r) => r.reaction_status === 'interested').length;
+  const rows = filterConsultantRequests(mine, open, tab, reactions);
 
   const tabs = [
     { value: 'new', label: `New (${newCount})` },
+    { value: 'interested', label: interestedCount ? `Interested (${interestedCount})` : 'Interested' },
     { value: 'accepted', label: 'Accepted' },
     { value: 'completed', label: 'Completed' },
   ] as const;

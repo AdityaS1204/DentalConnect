@@ -8,6 +8,7 @@ import {
   AttachmentsSection,
   CaseDescription,
   ConsultationStatusPill,
+  InterestedSpecialists,
   LogisticsCard,
   SpecialtyTile,
   useLiveValue,
@@ -22,10 +23,10 @@ const back = () => (router.canGoBack() ? router.back() : router.navigate('/clini
 /** Stitch "Consultation Details" (clinic view). */
 export default function ConsultationDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  // Polls so the clinic sees an open request get picked up.
+  // Live: realtime pings for this consultation, slow poll as a safety net.
   const { value, isLoading, refreshing, error, reload } = useLiveValue(
     () => (supabase && id ? getConsultation(supabase, id) : Promise.resolve(null)),
-    { pollMs: 30_000, errorMessage: 'Could not load this consultation.' },
+    { pollMs: 120_000, realtime: id, errorMessage: 'Could not load this consultation.' },
   );
 
   return (
@@ -66,7 +67,7 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
     }
   };
 
-  const waiting = c.status === 'pending' && !c.consultant_id;
+  const choosing = c.status === 'pending' && c.is_open && !c.consultant_id;
 
   return (
     <>
@@ -94,13 +95,15 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
           <ConsultationStatusPill status={c.status} viewer="clinic" large />
         </View>
 
-        {waiting ? (
+        {choosing ? (
           <View className="rounded-lg bg-warning-container p-gutter-md">
             <Text className="font-body text-body-sm text-on-warning-container">
-              Waiting for a nearby {c.specialty.toLowerCase()} to accept. You&apos;ll see who took the case here.
+              Specialists near you can show interest in this case. Review them below and select one.
             </Text>
           </View>
         ) : null}
+
+        {choosing ? <InterestedSpecialists c={c} onAssigned={onRefresh} /> : null}
 
         <LogisticsCard c={c} showLocation />
         <CaseDescription text={c.description} />

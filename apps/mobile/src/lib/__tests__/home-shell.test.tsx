@@ -38,6 +38,7 @@ jest.mock('@dc/shared', () => ({
   countSavedConsultants: jest.fn(async () => 2),
   listMyConsultations: jest.fn(async () => []),
   listOpenRequests: jest.fn(async () => []),
+  listMyReactions: jest.fn(async () => []),
 }));
 
 function SearchStub() {

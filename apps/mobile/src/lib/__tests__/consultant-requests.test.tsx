@@ -3,7 +3,7 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import React from 'react';
 import { Text } from 'react-native';
-import type { ConsultationView } from '@dc/shared';
+import type { ConsultationView, MyReaction } from '@dc/shared';
 import * as shared from '@dc/shared';
 import ConsultantRequestsLayout from '@/app/(consultant)/consultant-requests/_layout';
 import RequestDetailsScreen from '@/app/(consultant)/consultant-requests/[id]';
@@ -53,6 +53,8 @@ const mockOpen: ConsultationView[] = [
   },
 ];
 
+let mockReactions: MyReaction[] = [];
+
 jest.mock('@/lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: true }));
 jest.mock('@/lib/case-images', () => ({ fetchCaseAttachments: jest.fn(async () => []) }));
 jest.mock('@dc/shared', () => ({
@@ -62,11 +64,17 @@ jest.mock('@dc/shared', () => ({
   getConsultation: jest.fn(async (_c: unknown, id: string) => [...mockMine, ...mockOpen].find((r) => r.id === id) ?? null),
   respondToConsultation: jest.fn(async (_c: unknown, _id: string, accept: boolean) => (accept ? 'accepted' : 'pending')),
   completeConsultation: jest.fn(async () => {}),
+  listMyReactions: jest.fn(async () => mockReactions),
+  getMyReaction: jest.fn(async (_c: unknown, id: string) => mockReactions.find((r) => r.id === id) ?? null),
+  reactToRequest: jest.fn(async () => 'interested'),
+  withdrawReaction: jest.fn(async () => {}),
 }));
 
 const respond = shared.respondToConsultation as unknown as jest.Mock;
 const complete = shared.completeConsultation as unknown as jest.Mock;
 const getOne = shared.getConsultation as unknown as jest.Mock;
+const react = shared.reactToRequest as unknown as jest.Mock;
+const withdraw = shared.withdrawReaction as unknown as jest.Mock;
 
 const stub = (label: string) => {
   const Screen = () => <Text>{label}</Text>;
@@ -88,6 +96,9 @@ const mount = (initialUrl = '/consultant-requests') =>
 beforeEach(() => {
   respond.mockClear();
   complete.mockClear();
+  react.mockClear();
+  withdraw.mockClear();
+  mockReactions = [];
 });
 
 describe('Consultation Requests (specialist)', () => {
@@ -108,6 +119,20 @@ describe('Consultation Requests (specialist)', () => {
     expect(view.getByText('Trauma Management')).toBeTruthy();
   });
 
+  it('Interested tab lists responses; reacted cases leave New', async () => {
+    mockReactions = [
+      { ...mockOpen[0], reaction_status: 'interested', reacted_at: base.created_at },
+      { ...mockOpen[0], id: 'f1', treatment: 'Implant Placement', reaction_status: 'filled', reacted_at: base.created_at },
+    ];
+    const view = await mount();
+    await waitFor(() => expect(view.getByRole('tab', { name: 'New (1)' })).toBeTruthy());
+    expect(view.queryByText('Flap Surgery')).toBeNull();
+    await fireEvent.press(view.getByRole('tab', { name: 'Interested (1)' }));
+    expect(view.getByText('Flap Surgery')).toBeTruthy();
+    expect(view.getByText('Interest sent')).toBeTruthy();
+    expect(view.getByText('Position filled')).toBeTruthy();
+  });
+
   it('opens Request Details from a card', async () => {
     const view = await mount();
     await waitFor(() => expect(view.getByLabelText('Open Flap Surgery')).toBeTruthy());
@@ -117,16 +142,45 @@ describe('Consultation Requests (specialist)', () => {
 });
 
 describe('Request Details (specialist)', () => {
-  it('open request: explains first-to-accept, shows the clinic address for on-site, accepts', async () => {
+  it('open request: explains the clinic chooses, shows the on-site address, sends interest', async () => {
     const view = await mount('/consultant-requests/o1');
     await waitFor(() => expect(view.getByText('Request Details')).toBeTruthy());
     await waitFor(() => expect(view.getByText('Flap Surgery')).toBeTruthy());
-    expect(view.getByText(/The first specialist to accept takes the case/)).toBeTruthy();
+    expect(view.getByText(/Open request — not specific to you/)).toBeTruthy();
     expect(view.getByText('On-site (Clinic Visit)')).toBeTruthy();
     expect(view.getByText('FC Road, Pune')).toBeTruthy();
+    expect(view.queryByText('Accept Case')).toBeNull();
 
-    await fireEvent.press(view.getByText('Accept Case'));
-    await waitFor(() => expect(respond).toHaveBeenCalledWith({}, 'o1', true));
+    await fireEvent.press(view.getByText("I'm Interested"));
+    await waitFor(() => expect(react).toHaveBeenCalledWith({}, 'o1'));
+  });
+
+  it('Not Interested hides the open request', async () => {
+    const view = await mount('/consultant-requests/o1');
+    await waitFor(() => expect(view.getByText('Not Interested')).toBeTruthy());
+    await fireEvent.press(view.getByText('Not Interested'));
+    await waitFor(() => expect(respond).toHaveBeenCalledWith({}, 'o1', false));
+  });
+
+  it('after showing interest: waiting message and Withdraw Interest', async () => {
+    mockReactions = [{ ...mockOpen[0], reaction_status: 'interested', reacted_at: base.created_at }];
+    const view = await mount('/consultant-requests/o1');
+    await waitFor(() => expect(view.getByText(/Interest sent\. City Dental Care is reviewing/)).toBeTruthy());
+    expect(view.getByText('Interest sent')).toBeTruthy(); // status pill
+    expect(view.queryByText("I'm Interested")).toBeNull();
+    await fireEvent.press(view.getByText('Withdraw Interest'));
+    await waitFor(() => expect(withdraw).toHaveBeenCalledWith({}, 'o1'));
+  });
+
+  it('a case that went to someone else reads as "Position filled", with no actions', async () => {
+    mockReactions = [
+      { ...mockOpen[0], id: 'f1', status: 'accepted', reaction_status: 'filled', reacted_at: base.created_at },
+    ];
+    const view = await mount('/consultant-requests/f1');
+    await waitFor(() => expect(view.getByText(/went with another specialist for this case/)).toBeTruthy());
+    expect(view.getByText('Position filled')).toBeTruthy();
+    expect(view.queryByText('Mark as Completed')).toBeNull();
+    expect(view.queryByText("I'm Interested")).toBeNull();
   });
 
   it('online direct request hides the address until accepted; Decline goes back', async () => {
@@ -139,12 +193,12 @@ describe('Request Details (specialist)', () => {
     await waitFor(() => expect(respond).toHaveBeenCalledWith({}, 'd1', false));
   });
 
-  it('shows the server error when someone else accepted first', async () => {
-    respond.mockRejectedValueOnce(new Error('Another specialist has already accepted this request') as never);
+  it('shows "no longer available" when the request closed before I reacted', async () => {
+    react.mockRejectedValueOnce(new Error('This request is no longer open') as never);
     const view = await mount('/consultant-requests/o1');
-    await waitFor(() => expect(view.getByText('Accept Case')).toBeTruthy());
+    await waitFor(() => expect(view.getByText("I'm Interested")).toBeTruthy());
     getOne.mockResolvedValueOnce(null as never);
-    await fireEvent.press(view.getByText('Accept Case'));
+    await fireEvent.press(view.getByText("I'm Interested"));
     await waitFor(() => expect(view.getByText('Request no longer available')).toBeTruthy());
   });
 

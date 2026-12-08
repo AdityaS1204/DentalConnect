@@ -22,7 +22,7 @@ export default function MyConsultationsScreen() {
   const [tab, setTab] = useState<ClinicConsultationFilter>('all');
   const { value, isLoading, refreshing, error, reload } = useLiveValue(
     () => (supabase ? listMyConsultations(supabase) : Promise.resolve([])),
-    { pollMs: 60_000, errorMessage: 'Could not load your consultations.' },
+    { pollMs: 120_000, realtime: true, errorMessage: 'Could not load your consultations.' },
   );
   const rows = filterClinicConsultations(value ?? [], tab);
 
