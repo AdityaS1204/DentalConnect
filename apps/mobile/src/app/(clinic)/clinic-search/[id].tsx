@@ -78,7 +78,6 @@ type Tab = 'about' | 'services';
 function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProfile }) {
   const { saved, error, toggle } = useSavedToggle(c.id, c.is_saved);
   const [tab, setTab] = useState<Tab>('about');
-  const [notice, setNotice] = useState<string | null>(null);
 
   const detail = [c.qualifications, c.experience_years != null ? `${c.experience_years} yrs exp` : null]
     .filter(Boolean)
@@ -158,10 +157,7 @@ function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProf
       </ScrollView>
 
       {/* Sticky bottom action bar */}
-      <View className="gap-gutter-xs border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-        {notice ? (
-          <Text className="text-center font-body text-body-sm text-light-on-surface-variant">{notice}</Text>
-        ) : null}
+      <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
         <View className="flex-row items-center gap-gutter-md">
           <Pressable
             onPress={() => void toggle()}
@@ -172,7 +168,7 @@ function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProf
             <Text className="font-label text-label-lg text-light-primary">{saved ? 'Saved' : 'Save'}</Text>
           </Pressable>
           <Pressable
-            onPress={() => setNotice('Consultation requests are coming in the next update.')}
+            onPress={() => router.push({ pathname: '/clinic-requests/new', params: { consultantId: c.id } })}
             accessibilityRole="button"
             className="flex-1 items-center justify-center rounded-full bg-light-primary px-gutter-xl py-gutter-md">
             <Text className="font-label text-label-lg text-light-on-primary">Request Consultation</Text>

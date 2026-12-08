@@ -21,7 +21,10 @@ interface PresignResponse {
  * `error.context`. Pull out its status and `{ error }` body so the actual reason
  * (bad session, file type, missing secret, ...) reaches the user and the logs.
  */
-async function describeFunctionError(error: Error): Promise<Error> {
+export async function describeFunctionError(
+  error: Error,
+  what = 'Could not get an upload URL',
+): Promise<Error> {
   const res = (error as { context?: unknown }).context;
   if (!(res instanceof Response)) return error;
   let reason = '';
@@ -32,7 +35,7 @@ async function describeFunctionError(error: Error): Promise<Error> {
     reason = await res.text().catch(() => '');
   }
   console.warn('[uploads] r2-presign failed', res.status, reason);
-  return new Error(`Could not get an upload URL (HTTP ${res.status})${reason ? `: ${reason}` : ''}`);
+  return new Error(`${what} (HTTP ${res.status})${reason ? `: ${reason}` : ''}`);
 }
 
 /**

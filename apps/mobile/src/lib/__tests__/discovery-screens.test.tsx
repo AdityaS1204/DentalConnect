@@ -72,6 +72,7 @@ const mount = (initialUrl = '/clinic-search') =>
       'clinic-search/_layout': ClinicSearchLayout,
       'clinic-search/index': FindConsultantRoute,
       'clinic-search/[id]': ConsultantPublicProfileRoute,
+      'clinic-requests/new': stub('NEW REQUEST'),
     },
     { initialUrl },
   );
@@ -161,10 +162,11 @@ describe('Consultant Profile', () => {
     expect(view.getByText('Saved')).toBeTruthy();
   });
 
-  it('Request Consultation explains it is coming next', async () => {
+  it('Request Consultation opens a direct request form for this specialist', async () => {
     const view = await mount('/clinic-search/c1');
     await waitFor(() => expect(view.getByText('Request Consultation')).toBeTruthy());
     await act(async () => fireEvent.press(view.getByText('Request Consultation')));
-    expect(view.getByText('Consultation requests are coming in the next update.')).toBeTruthy();
+    expect(view.getPathname()).toBe('/clinic-requests/new');
+    expect(view.getSearchParams()).toMatchObject({ consultantId: 'c1' });
   });
 });

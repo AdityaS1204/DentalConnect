@@ -129,3 +129,12 @@ export function filterConsultantRequests(
   }
   return mine.filter((r) => r.status === f);
 }
+
+/** Next accepted consultation that hasn't happened yet (Home "Upcoming Visit"). */
+export function nextUpcomingConsultation(rows: ConsultationView[], now = new Date()): ConsultationView | null {
+  return (
+    rows
+      .filter((r) => r.status === 'accepted' && new Date(r.preferred_at).getTime() >= now.getTime())
+      .sort((a, b) => a.preferred_at.localeCompare(b.preferred_at))[0] ?? null
+  );
+}

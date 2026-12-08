@@ -1,4 +1,12 @@
-import { countSavedConsultants, getMyClinicSummary, searchConsultants } from '@dc/shared';
+import {
+  countSavedConsultants,
+  formatRelativeDay,
+  getMyClinicSummary,
+  listMyConsultations,
+  MODE_LABEL,
+  nextUpcomingConsultation,
+  searchConsultants,
+} from '@dc/shared';
 import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
 import { BookmarkIcon } from '@solar-icons/react-native/linear/bookmark';
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
@@ -30,22 +38,26 @@ const SPECIALTIES = [
 const goSearch = (specialty?: string) =>
   router.navigate(specialty ? { pathname: '/clinic-search', params: { specialty } } : '/clinic-search');
 const goRequests = () => router.navigate('/clinic-requests');
+const goNewRequest = () => router.push('/clinic-requests/new');
+const openConsultation = (id: string) => router.push({ pathname: '/clinic-requests/[id]', params: { id } });
 
-/** Stitch "Clinic Home Dashboard". Request/consult counts show empty states until requests exist. */
+/** Stitch "Clinic Home Dashboard". */
 export default function ClinicDashboardScreen() {
   const { profile } = useSession();
   const { value: clinic } = useAsyncValue(() =>
     supabase ? getMyClinicSummary(supabase) : Promise.resolve(null),
   );
 
-  // Refreshed on focus so saving a specialist updates the Saved tile.
+  // Refreshed on focus so saving a specialist / sending a request updates the tiles.
   const { value: stats } = useFocusedValue(async () => {
     if (!supabase) return null;
-    const [nearby, saved] = await Promise.all([
+    const [nearby, saved, consults] = await Promise.all([
       searchConsultants(supabase, {}),
       countSavedConsultants(supabase),
+      listMyConsultations(supabase),
     ]);
-    return { nearby: nearby.length, saved };
+    const active = consults.filter((c) => c.status === 'pending' || c.status === 'accepted').length;
+    return { nearby: nearby.length, saved, active, upcoming: nextUpcomingConsultation(consults) };
   });
 
   const clinicName = clinic?.clinicName ?? profile?.full_name ?? 'Your clinic';
@@ -54,6 +66,10 @@ export default function ClinicDashboardScreen() {
   const savedDetail = !stats?.saved
     ? 'No saved specialists'
     : `${stats.saved} ${stats.saved === 1 ? 'specialist' : 'specialists'}`;
+  const consultsDetail = !stats?.active
+    ? 'No active cases'
+    : `${stats.active} active ${stats.active === 1 ? 'case' : 'cases'}`;
+  const upcoming = stats?.upcoming ?? null;
 
   return (
     <ScreenContainer edges={['top']}>
@@ -80,7 +96,7 @@ export default function ClinicDashboardScreen() {
             </View>
           </Pressable>
           <Pressable
-            onPress={() => goSearch()}
+            onPress={goNewRequest}
             accessibilityRole="button"
             className="flex-1 justify-between gap-gutter-lg rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
             <View className="h-10 w-10 items-center justify-center rounded-full bg-light-primary-soft">
@@ -97,7 +113,7 @@ export default function ClinicDashboardScreen() {
 
         {/* Activity summary strip */}
         <View className="flex-row gap-gutter-md">
-          <SummaryTile Icon={CalendarIcon} title="My Consults" detail="No active cases" onPress={goRequests} />
+          <SummaryTile Icon={CalendarIcon} title="My Consults" detail={consultsDetail} onPress={goRequests} />
           <SummaryTile Icon={BookmarkIcon} title="Saved" detail={savedDetail} onPress={() => goSearch()} />
         </View>
 
@@ -129,18 +145,36 @@ export default function ClinicDashboardScreen() {
         {/* Upcoming visit (empty until consultations exist) */}
         <View className="gap-gutter-md">
           <Text className="font-headline text-title-lg text-light-on-surface">Upcoming Visit</Text>
-          <Pressable
-            onPress={() => goSearch()}
-            accessibilityRole="button"
-            className="flex-row items-center justify-between gap-gutter-md rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg">
-            <View className="flex-1 gap-0.5">
-              <Text className="font-title text-title-md text-light-on-surface">No upcoming visits</Text>
-              <Text className="font-body text-body-sm text-light-on-surface-variant">
-                Find a specialist to book your first consultation.
-              </Text>
-            </View>
-            <AltArrowRightIcon size={20} color="#3F4941" />
-          </Pressable>
+          {upcoming ? (
+            <Pressable
+              onPress={() => openConsultation(upcoming.id)}
+              accessibilityRole="button"
+              className="flex-row items-center justify-between gap-gutter-md rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
+              <View className="flex-1 gap-0.5">
+                <Text className="font-title text-title-md text-light-on-surface">{upcoming.treatment}</Text>
+                <Text className="font-body text-body-sm text-light-on-surface-variant">
+                  {upcoming.consultant_name ?? upcoming.specialty}
+                </Text>
+                <Text className="font-mono text-mono-sm text-light-on-surface-variant">
+                  {formatRelativeDay(new Date(upcoming.preferred_at))} · {MODE_LABEL[upcoming.mode]}
+                </Text>
+              </View>
+              <AltArrowRightIcon size={20} color="#3F4941" />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => goSearch()}
+              accessibilityRole="button"
+              className="flex-row items-center justify-between gap-gutter-md rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg">
+              <View className="flex-1 gap-0.5">
+                <Text className="font-title text-title-md text-light-on-surface">No upcoming visits</Text>
+                <Text className="font-body text-body-sm text-light-on-surface-variant">
+                  Find a specialist to book your first consultation.
+                </Text>
+              </View>
+              <AltArrowRightIcon size={20} color="#3F4941" />
+            </Pressable>
+          )}
         </View>
       </ScrollView>
     </ScreenContainer>

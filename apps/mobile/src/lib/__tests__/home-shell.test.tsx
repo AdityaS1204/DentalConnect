@@ -34,6 +34,8 @@ jest.mock('@dc/shared', () => ({
   getMyConsultantSummary: jest.fn(async () => ({ specialty: 'Endodontist', city: 'Pune' })),
   searchConsultants: jest.fn(async () => [{ id: 'a' }, { id: 'b' }, { id: 'c' }]),
   countSavedConsultants: jest.fn(async () => 2),
+  listMyConsultations: jest.fn(async () => []),
+  listOpenRequests: jest.fn(async () => []),
 }));
 
 function SearchStub() {
