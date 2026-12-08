@@ -22,6 +22,8 @@ const mockProfile: { full_name: string; role: string; status: string; mobile: st
 const mockSignOut = jest.fn(async () => {});
 
 jest.mock('@/lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: true }));
+// jest-expo's native stub for expo-notifications can't serve the last tap response.
+jest.mock('@/lib/notifications', () => ({ NotificationTapHandler: () => null }));
 jest.mock('@/lib/auth-context', () => ({
   useSession: () => ({ profile: mockProfile, signOut: mockSignOut }),
 }));

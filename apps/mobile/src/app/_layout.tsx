@@ -14,8 +14,10 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { Brand } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/lib/auth-context';
+import { configureNotifications, usePushRegistration } from '@/lib/notifications';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+configureNotifications();
 
 /** Holds the splash screen until fonts load and the auth/session load settles. */
 function SplashScreenController({ fontsLoaded }: { fontsLoaded: boolean }) {
@@ -39,6 +41,7 @@ function RootNavigator() {
   const authed = !!session;
   const verified = profile?.status === 'verified';
   const role = profile?.role;
+  usePushRegistration(authed && verified);
 
   return (
     <Stack

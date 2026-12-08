@@ -14,6 +14,7 @@ import {
   type ProfileRow,
   type Session,
 } from '@dc/shared';
+import { unregisterDevice } from './notifications/push';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 interface SessionContextValue {
@@ -90,6 +91,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    // Stop pushes to this device while the session can still authorise it.
+    await unregisterDevice(supabase).catch((e) => console.warn('[notifications] unregister failed', e));
     await signOutData(supabase);
   }, []);
 

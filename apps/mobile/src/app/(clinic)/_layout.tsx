@@ -9,27 +9,31 @@ import { UserIcon } from '@solar-icons/react-native/linear/user';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { tabBarScreenOptions, tabIcon } from '@/components/home';
+import { NotificationTapHandler } from '@/lib/notifications';
 
 /** Clinic shell (Stitch bottom nav): Home · Search · Requests · Profile. */
 export default function ClinicLayout() {
   return (
-    <Tabs screenOptions={tabBarScreenOptions}>
-      <Tabs.Screen
-        name="clinic-dashboard"
-        options={{ title: 'Home', tabBarIcon: tabIcon(HomeIcon, HomeBold) }}
-      />
-      <Tabs.Screen
-        name="clinic-search"
-        options={{ title: 'Search', tabBarIcon: tabIcon(MagnifierIcon, MagnifierBold) }}
-      />
-      <Tabs.Screen
-        name="clinic-requests"
-        options={{ title: 'Requests', tabBarIcon: tabIcon(ClipboardListIcon, ClipboardListBold) }}
-      />
-      <Tabs.Screen
-        name="clinic-profile"
-        options={{ title: 'Profile', tabBarIcon: tabIcon(UserIcon, UserBold) }}
-      />
-    </Tabs>
+    <>
+      <NotificationTapHandler />
+      <Tabs screenOptions={tabBarScreenOptions}>
+        <Tabs.Screen
+          name="clinic-dashboard"
+          options={{ title: 'Home', tabBarIcon: tabIcon(HomeIcon, HomeBold) }}
+        />
+        <Tabs.Screen
+          name="clinic-search"
+          options={{ title: 'Search', tabBarIcon: tabIcon(MagnifierIcon, MagnifierBold) }}
+        />
+        <Tabs.Screen
+          name="clinic-requests"
+          options={{ title: 'Requests', tabBarIcon: tabIcon(ClipboardListIcon, ClipboardListBold) }}
+        />
+        <Tabs.Screen
+          name="clinic-profile"
+          options={{ title: 'Profile', tabBarIcon: tabIcon(UserIcon, UserBold) }}
+        />
+      </Tabs>
+    </>
   );
 }

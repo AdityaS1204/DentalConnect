@@ -9,27 +9,31 @@ import { UserIcon } from '@solar-icons/react-native/linear/user';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { tabBarScreenOptions, tabIcon } from '@/components/home';
+import { NotificationTapHandler } from '@/lib/notifications';
 
 /** Consultant shell (Stitch bottom nav): Home · Requests · Availability · Profile. */
 export default function ConsultantLayout() {
   return (
-    <Tabs screenOptions={tabBarScreenOptions}>
-      <Tabs.Screen
-        name="consultant-dashboard"
-        options={{ title: 'Home', tabBarIcon: tabIcon(HomeIcon, HomeBold) }}
-      />
-      <Tabs.Screen
-        name="consultant-requests"
-        options={{ title: 'Requests', tabBarIcon: tabIcon(InboxIcon, InboxBold) }}
-      />
-      <Tabs.Screen
-        name="consultant-availability"
-        options={{ title: 'Availability', tabBarIcon: tabIcon(CalendarCheckIcon, CalendarCheckBold) }}
-      />
-      <Tabs.Screen
-        name="consultant-profile"
-        options={{ title: 'Profile', tabBarIcon: tabIcon(UserIcon, UserBold) }}
-      />
-    </Tabs>
+    <>
+      <NotificationTapHandler />
+      <Tabs screenOptions={tabBarScreenOptions}>
+        <Tabs.Screen
+          name="consultant-dashboard"
+          options={{ title: 'Home', tabBarIcon: tabIcon(HomeIcon, HomeBold) }}
+        />
+        <Tabs.Screen
+          name="consultant-requests"
+          options={{ title: 'Requests', tabBarIcon: tabIcon(InboxIcon, InboxBold) }}
+        />
+        <Tabs.Screen
+          name="consultant-availability"
+          options={{ title: 'Availability', tabBarIcon: tabIcon(CalendarCheckIcon, CalendarCheckBold) }}
+        />
+        <Tabs.Screen
+          name="consultant-profile"
+          options={{ title: 'Profile', tabBarIcon: tabIcon(UserIcon, UserBold) }}
+        />
+      </Tabs>
+    </>
   );
 }
