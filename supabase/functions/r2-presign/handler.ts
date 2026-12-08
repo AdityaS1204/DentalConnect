@@ -23,8 +23,20 @@ export const REQUIRED_ENV = [
 /** Cloudflare account IDs are 32 lowercase hex characters. */
 export const R2_ACCOUNT_ID_PATTERN = /^[0-9a-f]{32}$/;
 
-/** Presigned URL lifetime. */
+/** Case photos / X-rays: images only. */
+export const CASE_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+};
+
+/** Presigned upload URL lifetime. */
 export const URL_TTL_SECONDS = 300;
+/** Presigned view URL lifetime (long enough to read a case without links dying mid-screen). */
+export const VIEW_TTL_SECONDS = 900;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type AttachmentKind = 'photo' | 'xray';
 
 export interface PresignDeps {
   /** Resolves the signed-in user's id from the request's Authorization header. */
@@ -35,7 +47,30 @@ export interface PresignDeps {
     url: string,
     creds: { accessKeyId: string; secretAccessKey: string },
   ): Promise<string>;
+  /** Returns a presigned GET URL for `url`. */
+  signGetUrl(
+    url: string,
+    creds: { accessKeyId: string; secretAccessKey: string },
+  ): Promise<string>;
+  /**
+   * Attachment keys of a consultation the caller may see, resolved by the
+   * database AS THE CALLER (RPC consultation_attachment_keys) — so access rules
+   * live in one place. Empty when the caller has no access.
+   */
+  getAttachmentKeys(
+    authHeader: string,
+    requestId: string,
+  ): Promise<{ kind: AttachmentKind; key: string }[]>;
   newId(): string;
+}
+
+interface Body {
+  contentType?: string;
+  /** Upload target: verification documents (default) or consultation case images. */
+  purpose?: 'verification' | 'case';
+  /** `view` returns signed GET URLs for a consultation's attachments. */
+  action?: 'upload' | 'view';
+  requestId?: string;
 }
 
 function json(body: unknown, status: number) {
@@ -57,15 +92,33 @@ export function createHandler(deps: PresignDeps) {
       const userId = await deps.getUserId(authHeader);
       if (!userId) return json({ error: 'Invalid session' }, 401);
 
-      const body = (await req.json().catch(() => ({}))) as { contentType?: string };
-      const ext = body.contentType ? ALLOWED_TYPES[body.contentType] : undefined;
-      if (!ext) {
-        return json(
-          {
-            error: `Unsupported file type "${body.contentType ?? 'unknown'}" (pdf, jpg or png only)`,
-          },
-          400,
-        );
+      const body = (await req.json().catch(() => ({}))) as Body;
+      const isView = body.action === 'view';
+      const isCase = body.purpose === 'case';
+
+      let ext: string | undefined;
+      if (isView) {
+        if (!body.requestId || !UUID_PATTERN.test(body.requestId)) {
+          return json({ error: 'A valid requestId is required' }, 400);
+        }
+      } else if (isCase) {
+        ext = body.contentType ? CASE_TYPES[body.contentType] : undefined;
+        if (!ext) {
+          return json(
+            { error: `Unsupported image type "${body.contentType ?? 'unknown'}" (jpg or png only)` },
+            400,
+          );
+        }
+      } else {
+        ext = body.contentType ? ALLOWED_TYPES[body.contentType] : undefined;
+        if (!ext) {
+          return json(
+            {
+              error: `Unsupported file type "${body.contentType ?? 'unknown'}" (pdf, jpg or png only)`,
+            },
+            400,
+          );
+        }
       }
 
       const missing = REQUIRED_ENV.filter((name) => !deps.env(name));
@@ -86,12 +139,28 @@ export function createHandler(deps: PresignDeps) {
         );
       }
 
-      const key = `verification/${userId}/${deps.newId()}.${ext}`;
-      const endpoint = `https://${deps.env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com/${deps.env('R2_BUCKET')}/${key}`;
-      const uploadUrl = await deps.signPutUrl(`${endpoint}?X-Amz-Expires=${URL_TTL_SECONDS}`, {
+      const creds = {
         accessKeyId: deps.env('R2_ACCESS_KEY_ID')!,
         secretAccessKey: deps.env('R2_SECRET_ACCESS_KEY')!,
-      });
+      };
+      const objectUrl = (key: string) =>
+        `https://${deps.env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com/${deps.env('R2_BUCKET')}/${key}`;
+
+      if (isView) {
+        const keys = await deps.getAttachmentKeys(authHeader, body.requestId!);
+        const attachments = await Promise.all(
+          keys.map(async ({ kind, key }) => ({
+            kind,
+            key,
+            url: await deps.signGetUrl(`${objectUrl(key)}?X-Amz-Expires=${VIEW_TTL_SECONDS}`, creds),
+          })),
+        );
+        return json({ attachments, expiresIn: VIEW_TTL_SECONDS }, 200);
+      }
+
+      const folder = isCase ? 'cases' : 'verification';
+      const key = `${folder}/${userId}/${deps.newId()}.${ext}`;
+      const uploadUrl = await deps.signPutUrl(`${objectUrl(key)}?X-Amz-Expires=${URL_TTL_SECONDS}`, creds);
 
       return json({ uploadUrl, key }, 200);
     } catch (error) {
