@@ -106,6 +106,41 @@ export type ConsultantPublicProfile = ConsultantSearchResult & {
   travel_radius_km: number | null;
 };
 
+export type ConsultationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
+export type ConsultationMode = 'online' | 'onsite';
+
+export type ConsultationRequestRow = {
+  id: string;
+  clinic_id: string;
+  consultant_id: string | null;
+  is_open: boolean;
+  specialty: string;
+  treatment: string;
+  description: string;
+  preferred_at: string;
+  mode: ConsultationMode;
+  clinic_address: string;
+  /** Private R2 object keys (cases/<clinic id>/...). */
+  photo_keys: string[];
+  xray_keys: string[];
+  status: ConsultationStatus;
+  created_at: string;
+  updated_at: string;
+  responded_at: string | null;
+};
+
+/** A consultation as either party sees it (list_my_consultations / list_open_requests / get_consultation). */
+export type ConsultationView = Omit<ConsultationRequestRow, 'photo_keys' | 'xray_keys' | 'updated_at'> & {
+  photo_count: number;
+  xray_count: number;
+  clinic_name: string | null;
+  clinic_city: string | null;
+  consultant_name: string | null;
+  consultant_avatar: string | null;
+  consultant_specialty: string | null;
+  viewer_role: 'clinic' | 'consultant';
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -189,6 +224,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      consultation_requests: {
+        Row: ConsultationRequestRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      consultation_dismissals: {
+        Row: { request_id: string; consultant_id: string; created_at: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       admins: {
         Row: AdminRow;
         Insert: Omit<AdminRow, 'created_at'> & { created_at?: string };
@@ -213,6 +260,26 @@ export type Database = {
         Args: { p_consultant_id: string };
         Returns: ConsultantPublicProfile[];
       };
+      create_consultation_request: {
+        Args: {
+          p_specialty: string;
+          p_treatment: string;
+          p_description: string;
+          p_preferred_at: string;
+          p_mode: ConsultationMode;
+          p_clinic_address: string;
+          p_consultant_id?: string | null;
+          p_photo_keys?: string[];
+          p_xray_keys?: string[];
+        };
+        Returns: string;
+      };
+      list_my_consultations: { Args: Record<string, never>; Returns: ConsultationView[] };
+      list_open_requests: { Args: Record<string, never>; Returns: ConsultationView[] };
+      get_consultation: { Args: { p_id: string }; Returns: ConsultationView[] };
+      respond_to_consultation: { Args: { p_id: string; p_accept: boolean }; Returns: ConsultationStatus };
+      cancel_consultation: { Args: { p_id: string }; Returns: undefined };
+      complete_consultation: { Args: { p_id: string }; Returns: undefined };
       set_my_presence: {
         Args: { p_available: boolean; p_latitude?: number | null; p_longitude?: number | null };
         Returns: ConsultantPresenceRow;
@@ -221,6 +288,8 @@ export type Database = {
     Enums: {
       user_role: UserRole;
       verification_status: VerificationStatus;
+      consultation_status: ConsultationStatus;
+      consultation_mode: ConsultationMode;
     };
     CompositeTypes: { [_ in never]: never };
   };

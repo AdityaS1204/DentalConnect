@@ -1,0 +1,131 @@
+import { z } from 'zod';
+import type { ConsultationMode, ConsultationStatus, ConsultationView } from '../types/database';
+
+// ---------------------------------------------------------------------------
+// Stitch "Consultation Request Form".
+// ---------------------------------------------------------------------------
+
+/** "Required Treatment / Specialty" options (Stitch), each tied to a specialty. */
+export const CONSULTATION_TREATMENTS = [
+  { specialty: 'Endodontist', area: 'Endodontics', treatment: 'Root Canal / Retreatment' },
+  { specialty: 'Periodontist', area: 'Periodontics', treatment: 'Flap Surgery' },
+  { specialty: 'Oral & Maxillofacial Surgeon', area: 'Oral Surgery', treatment: 'Impaction / Extraction' },
+  { specialty: 'Prosthodontist', area: 'Prosthodontics', treatment: 'Implant Planning' },
+  { specialty: 'Orthodontist', area: 'Orthodontics', treatment: 'Orthodontic Assessment' },
+] as const;
+
+export type ConsultationTreatment = (typeof CONSULTATION_TREATMENTS)[number];
+
+export const treatmentLabel = (t: ConsultationTreatment) => `${t.area} — ${t.treatment}`;
+
+export const findTreatment = (treatment: string | null | undefined) =>
+  CONSULTATION_TREATMENTS.find((t) => t.treatment === treatment);
+
+/** Case images per kind (photos / X-rays), per the form's "Up to 10 files". */
+export const MAX_CASE_FILES = 10;
+export const CASE_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
+
+export const consultationRequestSchema = z.object({
+  treatment: z
+    .string({ required_error: 'Select the required treatment' })
+    .refine((v) => !!findTreatment(v), 'Select the required treatment'),
+  description: z
+    .string()
+    .trim()
+    .min(10, 'Describe the case in at least 10 characters')
+    .max(2000, 'Keep the description under 2000 characters'),
+  preferredAt: z
+    .date({ required_error: 'Select a preferred date and time', invalid_type_error: 'Select a preferred date and time' })
+    .refine((d) => d.getTime() > Date.now(), 'Pick a time in the future'),
+  mode: z.enum(['online', 'onsite'], { required_error: 'Choose a consultation mode' }),
+  clinicAddress: z.string().trim().min(5, 'Enter the clinic address'),
+});
+
+export type ConsultationRequestForm = z.infer<typeof consultationRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// Display helpers (lists, details, status chips)
+// ---------------------------------------------------------------------------
+
+export type StatusTone = 'warning' | 'success' | 'primary' | 'neutral' | 'error';
+
+/** Status chip per Stitch: clinic sees "Pending", the specialist sees "New". */
+export function consultationStatusChip(
+  status: ConsultationStatus,
+  viewer: 'clinic' | 'consultant',
+): { label: string; tone: StatusTone } {
+  switch (status) {
+    case 'pending':
+      return { label: viewer === 'consultant' ? 'New' : 'Pending', tone: 'warning' };
+    case 'accepted':
+      return { label: 'Accepted', tone: 'success' };
+    case 'completed':
+      return { label: 'Completed', tone: 'neutral' };
+    case 'declined':
+      return { label: 'Declined', tone: 'error' };
+    case 'cancelled':
+      return { label: 'Cancelled', tone: 'neutral' };
+  }
+}
+
+export const MODE_LABEL: Record<ConsultationMode, string> = { online: 'Online', onsite: 'On-site' };
+export const MODE_DETAIL: Record<ConsultationMode, string> = {
+  online: 'Online Consultation',
+  onsite: 'On-site (Clinic Visit)',
+};
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+/** "5:00 PM" */
+export function formatTime(d: Date): string {
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "24 Nov, 2026" */
+export function formatDay(d: Date): string {
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${d.getFullYear()}`;
+}
+
+/** "Today, 10:14 AM" / "Yesterday, 6:20 PM" / "Tomorrow, 9:00 AM" / "24 Nov, 2026". */
+export function formatRelativeDay(d: Date, now: Date = new Date(), withTime = true): string {
+  const diff = Math.round((startOfDay(d) - startOfDay(now)) / 86_400_000);
+  const word = diff === 0 ? 'Today' : diff === -1 ? 'Yesterday' : diff === 1 ? 'Tomorrow' : null;
+  if (word) return withTime ? `${word}, ${formatTime(d)}` : word;
+  return formatDay(d);
+}
+
+/** "26 Nov, 2026 at 5:00 PM" */
+export const formatDateTime = (d: Date) => `${formatDay(d)} at ${formatTime(d)}`;
+
+/** Clinic list meta line: "24 Nov, 2026 · Online" (or "Today, 5:00 PM · Online"). */
+export function consultationMeta(c: Pick<ConsultationView, 'preferred_at' | 'mode'>, now = new Date()): string {
+  return `${formatRelativeDay(new Date(c.preferred_at), now)} · ${MODE_LABEL[c.mode]}`;
+}
+
+export type ClinicConsultationFilter = 'all' | 'pending' | 'accepted' | 'completed';
+export type ConsultantRequestFilter = 'new' | 'accepted' | 'completed';
+
+export function filterClinicConsultations(rows: ConsultationView[], f: ClinicConsultationFilter) {
+  return f === 'all' ? rows : rows.filter((r) => r.status === f);
+}
+
+/**
+ * Specialist "Consultation Requests" tabs. New = open requests near me plus
+ * pending direct requests to me, newest first.
+ */
+export function filterConsultantRequests(
+  mine: ConsultationView[],
+  open: ConsultationView[],
+  f: ConsultantRequestFilter,
+): ConsultationView[] {
+  if (f === 'new') {
+    return [...mine.filter((r) => r.status === 'pending'), ...open].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at),
+    );
+  }
+  return mine.filter((r) => r.status === f);
+}
