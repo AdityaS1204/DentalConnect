@@ -49,7 +49,7 @@ function LocationsForm({ row }: { row: ConsultantProfileRow | null }) {
   return (
     <SectionFormScreen
       title={TITLE}
-      intro="Where you practice and how far you travel for on-site visits."
+      intro="Your base location and how far you travel for on-site visits. Tap Detect so clinics near you can find you by distance."
       error={error}
       saving={saving}
       onSave={() => void onSave()}>
@@ -57,6 +57,9 @@ function LocationsForm({ row }: { row: ConsultantProfileRow | null }) {
         label="Detect my base city"
         onResolved={(loc) => {
           if (loc.city) setValue('currentCity', loc.city, { shouldValidate: true });
+          // Base point for distance-based discovery.
+          setValue('latitude', loc.latitude);
+          setValue('longitude', loc.longitude);
         }}
       />
       <Controller

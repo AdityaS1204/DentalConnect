@@ -25,6 +25,9 @@ jest.mock('@/lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: true })
 jest.mock('@/lib/auth-context', () => ({
   useSession: () => ({ profile: mockProfile, signOut: mockSignOut }),
 }));
+jest.mock('@/lib/use-available-now', () => ({
+  useAvailableNow: () => ({ active: false, expiresAt: null, isLoading: false, busy: false, error: null, toggle: jest.fn() }),
+}));
 jest.mock('@dc/shared', () => ({
   ...(jest.requireActual('@dc/shared') as object),
   getMyClinicSummary: jest.fn(async () => ({ clinicName: 'Advance Dental Clinic', city: 'Pune' })),

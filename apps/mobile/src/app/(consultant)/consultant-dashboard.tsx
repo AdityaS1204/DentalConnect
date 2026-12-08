@@ -7,7 +7,7 @@ import { HistoryIcon } from '@solar-icons/react-native/linear/history';
 import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { AppHeader, useAsyncValue } from '@/components/home';
+import { AppHeader, AvailableNowCard, useAsyncValue } from '@/components/home';
 import { Avatar } from '@/components/profile';
 import { ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
@@ -56,6 +56,9 @@ export default function ConsultantDashboardScreen() {
           <Kpi value={0} label="Upcoming" />
           <Kpi value={0} label="Completed" />
         </View>
+
+        {/* Hybrid service area: live location while on */}
+        <AvailableNowCard />
 
         {/* Primary CTA */}
         <Pressable
