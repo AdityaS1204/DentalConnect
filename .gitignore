@@ -42,6 +42,8 @@ example
 # generated native folders
 /ios
 /android
+/apps/*/ios
+/apps/*/android
 
 # monorepo / turbo
 .turbo/
