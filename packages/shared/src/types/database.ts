@@ -109,6 +109,14 @@ export type ConsultantPublicProfile = ConsultantSearchResult & {
 export type ConsultationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
 export type ConsultationMode = 'online' | 'onsite';
 export type PushPlatform = 'ios' | 'android';
+export type ReactionStatus = 'interested' | 'withdrawn' | 'selected' | 'filled';
+
+/** An interested specialist on my open request (list_request_reactions). */
+export type RequestReaction = ConsultantPublicProfile & {
+  in_service_area: boolean;
+  reaction_status: ReactionStatus;
+  reacted_at: string;
+};
 
 export type ConsultationRequestRow = {
   id: string;
@@ -281,6 +289,11 @@ export type Database = {
       respond_to_consultation: { Args: { p_id: string; p_accept: boolean }; Returns: ConsultationStatus };
       cancel_consultation: { Args: { p_id: string }; Returns: undefined };
       complete_consultation: { Args: { p_id: string }; Returns: undefined };
+      react_to_request: { Args: { p_id: string }; Returns: ReactionStatus };
+      withdraw_reaction: { Args: { p_id: string }; Returns: undefined };
+      list_my_reactions: { Args: { p_id?: string | null }; Returns: MyReaction[] };
+      list_request_reactions: { Args: { p_id: string }; Returns: RequestReaction[] };
+      assign_consultant_to_request: { Args: { p_id: string; p_consultant_id: string }; Returns: undefined };
       register_push_token: { Args: { p_token: string; p_platform: PushPlatform }; Returns: undefined };
       unregister_push_token: { Args: { p_token: string }; Returns: undefined };
       set_my_presence: {
@@ -293,7 +306,14 @@ export type Database = {
       verification_status: VerificationStatus;
       consultation_status: ConsultationStatus;
       consultation_mode: ConsultationMode;
+      reaction_status: ReactionStatus;
     };
     CompositeTypes: { [_ in never]: never };
   };
 }
+
+/** My response to an open request, with the request's card fields (list_my_reactions). */
+export type MyReaction = ConsultationView & {
+  reaction_status: ReactionStatus;
+  reacted_at: string;
+};

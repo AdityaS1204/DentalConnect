@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { ConsultationMode, ConsultationStatus, ConsultationView } from '../types/database';
+import type {
+  ConsultationMode,
+  ConsultationStatus,
+  ConsultationView,
+  MyReaction,
+  ReactionStatus,
+} from '../types/database';
 
 // ---------------------------------------------------------------------------
 // Stitch "Consultation Request Form".
@@ -107,27 +113,51 @@ export function consultationMeta(c: Pick<ConsultationView, 'preferred_at' | 'mod
 }
 
 export type ClinicConsultationFilter = 'all' | 'pending' | 'accepted' | 'completed';
-export type ConsultantRequestFilter = 'new' | 'accepted' | 'completed';
+export type ConsultantRequestFilter = 'new' | 'interested' | 'accepted' | 'completed';
 
 export function filterClinicConsultations(rows: ConsultationView[], f: ClinicConsultationFilter) {
   return f === 'all' ? rows : rows.filter((r) => r.status === f);
 }
 
+/** Open requests I've already shown interest in (they move to the Interested tab). */
+const reactedIds = (reactions: MyReaction[]) =>
+  new Set(reactions.filter((r) => r.reaction_status === 'interested').map((r) => r.id));
+
 /**
- * Specialist "Consultation Requests" tabs. New = open requests near me plus
- * pending direct requests to me, newest first.
+ * Specialist "Consultation Requests" tabs. New = open requests near me I haven't
+ * reacted to, plus pending direct requests to me, newest first. Interested = my
+ * live-request responses still waiting on the clinic, or filled by someone else.
  */
 export function filterConsultantRequests(
   mine: ConsultationView[],
   open: ConsultationView[],
   f: ConsultantRequestFilter,
+  reactions: MyReaction[] = [],
 ): ConsultationView[] {
   if (f === 'new') {
-    return [...mine.filter((r) => r.status === 'pending'), ...open].sort((a, b) =>
+    const reacted = reactedIds(reactions);
+    return [...mine.filter((r) => r.status === 'pending'), ...open.filter((r) => !reacted.has(r.id))].sort((a, b) =>
       b.created_at.localeCompare(a.created_at),
     );
   }
+  if (f === 'interested') {
+    return reactions.filter((r) => r.reaction_status === 'interested' || r.reaction_status === 'filled');
+  }
   return mine.filter((r) => r.status === f);
+}
+
+/** Chip for my response to an open request. "Position filled" rather than "Not selected" (product copy). */
+export function reactionChip(status: ReactionStatus): { label: string; tone: StatusTone } {
+  switch (status) {
+    case 'interested':
+      return { label: 'Interest sent', tone: 'primary' };
+    case 'selected':
+      return { label: 'Selected', tone: 'success' };
+    case 'filled':
+      return { label: 'Position filled', tone: 'neutral' };
+    case 'withdrawn':
+      return { label: 'Withdrawn', tone: 'neutral' };
+  }
 }
 
 /** Next accepted consultation that hasn't happened yet (Home "Upcoming Visit"). */
@@ -140,9 +170,14 @@ export function nextUpcomingConsultation(rows: ConsultationView[], now = new Dat
 }
 
 /** Specialist Home KPIs: New (open near me + pending direct), Upcoming (accepted, not past), Completed. */
-export function consultantKpis(mine: ConsultationView[], open: ConsultationView[], now = new Date()) {
+export function consultantKpis(
+  mine: ConsultationView[],
+  open: ConsultationView[],
+  now = new Date(),
+  reactions: MyReaction[] = [],
+) {
   return {
-    newRequests: open.length + mine.filter((r) => r.status === 'pending').length,
+    newRequests: filterConsultantRequests(mine, open, 'new', reactions).length,
     upcoming: mine.filter((r) => r.status === 'accepted' && new Date(r.preferred_at).getTime() >= now.getTime())
       .length,
     completed: mine.filter((r) => r.status === 'completed').length,

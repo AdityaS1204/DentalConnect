@@ -1,5 +1,11 @@
 import {
+  assignConsultant,
   cancelConsultation,
+  getMyReaction,
+  listMyReactions,
+  listRequestReactions,
+  reactToRequest,
+  withdrawReaction,
   completeConsultation,
   createConsultationRequest,
   getConsultation,
@@ -18,10 +24,11 @@ import {
   formatDateTime,
   formatRelativeDay,
   nextUpcomingConsultation,
+  reactionChip,
   treatmentLabel,
 } from '../../schemas/consultation';
 import type { DentalConnectClient } from '../../client';
-import type { ConsultationView } from '../../types/database';
+import type { ConsultationView, MyReaction } from '../../types/database';
 
 type Result = { data?: unknown; error?: { message: string } | null };
 
@@ -233,5 +240,58 @@ describe('home summaries', () => {
     ];
     expect(nextUpcomingConsultation(rows, now)?.id).toBe('soon');
     expect(nextUpcomingConsultation([], now)).toBeNull();
+  });
+});
+
+describe('live request reactions', () => {
+  const reaction = (over: Partial<MyReaction>): MyReaction => ({
+    ...row({ viewer_role: 'consultant' }),
+    reaction_status: 'interested',
+    reacted_at: '2026-11-21T10:00:00.000Z',
+    ...over,
+  });
+
+  it('RPC wrappers map arguments', async () => {
+    const { client, calls } = makeClient({ data: [] });
+    await reactToRequest(client, 'r1');
+    await withdrawReaction(client, 'r1');
+    await listMyReactions(client);
+    await getMyReaction(client, 'r1');
+    await listRequestReactions(client, 'r1');
+    await assignConsultant(client, 'r1', 'c9');
+    expect(calls).toEqual([
+      ['react_to_request', { p_id: 'r1' }],
+      ['withdraw_reaction', { p_id: 'r1' }],
+      ['list_my_reactions', {}],
+      ['list_my_reactions', { p_id: 'r1' }],
+      ['list_request_reactions', { p_id: 'r1' }],
+      ['assign_consultant_to_request', { p_id: 'r1', p_consultant_id: 'c9' }],
+    ]);
+  });
+
+  it('getMyReaction returns null when absent; errors are thrown', async () => {
+    expect(await getMyReaction(makeClient({ data: [] }).client, 'x')).toBeNull();
+    await expect(assignConsultant(makeClient({ error: { message: 'taken' } }).client, 'r', 'c')).rejects.toEqual({
+      message: 'taken',
+    });
+  });
+
+  it('open requests I reacted to move from New to Interested; filled stays visible there', () => {
+    const o1 = row({ id: 'o1' });
+    const o2 = row({ id: 'o2', created_at: '2026-11-21T10:00:00.000Z' });
+    const reactions = [
+      reaction({ id: 'o1' }),
+      reaction({ id: 'f', reaction_status: 'filled' }),
+      reaction({ id: 'w', reaction_status: 'withdrawn' }),
+    ];
+    expect(filterConsultantRequests([], [o1, o2], 'new', reactions).map((r) => r.id)).toEqual(['o2']);
+    expect(filterConsultantRequests([], [o1, o2], 'interested', reactions).map((r) => r.id)).toEqual(['o1', 'f']);
+    expect(consultantKpis([], [o1, o2], new Date(), reactions).newRequests).toBe(1);
+  });
+
+  it('reactionChip uses polite copy', () => {
+    expect(reactionChip('filled')).toEqual({ label: 'Position filled', tone: 'neutral' });
+    expect(reactionChip('interested').label).toBe('Interest sent');
+    expect(reactionChip('selected').tone).toBe('success');
   });
 });

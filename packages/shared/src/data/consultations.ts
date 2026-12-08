@@ -1,5 +1,12 @@
 import type { DentalConnectClient } from '../client';
-import type { ConsultationMode, ConsultationStatus, ConsultationView } from '../types/database';
+import type {
+  ConsultationMode,
+  ConsultationStatus,
+  ConsultationView,
+  MyReaction,
+  ReactionStatus,
+  RequestReaction,
+} from '../types/database';
 
 export interface NewConsultationRequest {
   specialty: string;
@@ -77,5 +84,55 @@ export async function cancelConsultation(client: DentalConnectClient, id: string
 
 export async function completeConsultation(client: DentalConnectClient, id: string): Promise<void> {
   const { error } = await client.rpc('complete_consultation', { p_id: id });
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Live (open) requests: specialists react, the clinic selects one.
+// ---------------------------------------------------------------------------
+
+/** Specialist: "I'm Interested" on an open request. */
+export async function reactToRequest(client: DentalConnectClient, id: string): Promise<ReactionStatus> {
+  const { data, error } = await client.rpc('react_to_request', { p_id: id });
+  if (error) throw error;
+  return data as ReactionStatus;
+}
+
+/** Specialist: take back interest before the clinic decides. */
+export async function withdrawReaction(client: DentalConnectClient, id: string): Promise<void> {
+  const { error } = await client.rpc('withdraw_reaction', { p_id: id });
+  if (error) throw error;
+}
+
+/** Specialist: my responses to open requests (all, or one request). */
+export async function listMyReactions(client: DentalConnectClient): Promise<MyReaction[]> {
+  const { data, error } = await client.rpc('list_my_reactions', {});
+  if (error) throw error;
+  return (data as MyReaction[] | null) ?? [];
+}
+
+export async function getMyReaction(client: DentalConnectClient, id: string): Promise<MyReaction | null> {
+  const { data, error } = await client.rpc('list_my_reactions', { p_id: id });
+  if (error) throw error;
+  return (data as MyReaction[] | null)?.[0] ?? null;
+}
+
+/** Clinic: specialists interested in my open request (selected one first). */
+export async function listRequestReactions(client: DentalConnectClient, id: string): Promise<RequestReaction[]> {
+  const { data, error } = await client.rpc('list_request_reactions', { p_id: id });
+  if (error) throw error;
+  return (data as RequestReaction[] | null) ?? [];
+}
+
+/** Clinic: give the case to one interested specialist (atomic, server-side lock). */
+export async function assignConsultant(
+  client: DentalConnectClient,
+  requestId: string,
+  consultantId: string,
+): Promise<void> {
+  const { error } = await client.rpc('assign_consultant_to_request', {
+    p_id: requestId,
+    p_consultant_id: consultantId,
+  });
   if (error) throw error;
 }
