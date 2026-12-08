@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.dentalconnect.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#03603E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
