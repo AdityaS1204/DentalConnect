@@ -1,7 +1,11 @@
-import { getVerificationDetail, type UserRole } from "@dc/shared";
+import { getVerificationDetail, listAdminActions, type UserRole } from "@dc/shared";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AccountActions } from "@/components/account-actions";
+import { ActivityList } from "@/components/activity-list";
+import { formatDateTime } from "@/components/format";
+import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/supabase/server";
-import { approveAction, rejectAction } from "../../actions";
 import { DocLink } from "./doc-link";
 
 export const dynamic = "force-dynamic";
@@ -17,16 +21,18 @@ function Field({ label, value }: { label: string; value: string | number | null 
   );
 }
 
-export default async function DetailPage({
-  params,
-}: {
-  params: Promise<{ role: string; id: string }>;
-}) {
+export default async function DetailPage({ params }: { params: Promise<{ role: string; id: string }> }) {
   const { role: roleParam, id } = await params;
-  const role: UserRole = roleParam === "clinic" ? "clinic" : "consultant";
+  if (roleParam !== "clinic" && roleParam !== "consultant") notFound();
+  const role: UserRole = roleParam;
 
   const supabase = await createClient();
-  const { profile, clinic, consultant } = await getVerificationDetail(supabase, role, id);
+  const [{ profile, clinic, consultant }, history] = await Promise.all([
+    getVerificationDetail(supabase, role, id),
+    listAdminActions(supabase, { targetId: id }),
+  ]);
+  if (profile.role !== role) notFound();
+  const name = role === "clinic" ? (clinic?.clinic_name ?? profile.full_name) : profile.full_name;
 
   const docs: { key: string | null; label: string }[] =
     role === "clinic"
@@ -37,17 +43,27 @@ export default async function DetailPage({
         ];
 
   return (
-    <section className="flex flex-col gap-6">
-      <Link href={`/?role=${role}`} className="text-sm font-semibold text-primary">
-        ← Back to queue
+    <section className="flex max-w-3xl flex-col gap-6">
+      <Link href={`/${role}?status=${profile.status}`} className="text-sm font-semibold text-primary">
+        ← Back to {role === "clinic" ? "clinics" : "specialists"}
       </Link>
 
-      <div>
-        <h2 className="font-display text-2xl font-bold text-on-surface">{profile.full_name}</h2>
-        <p className="text-sm text-on-surface-variant">
-          {role === "clinic" ? "Clinic" : "Specialist"} · status: {profile.status}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-on-surface">{name}</h2>
+          <p className="text-sm text-on-surface-variant">
+            {role === "clinic" ? `Clinic · ${profile.full_name}` : "Specialist"} · registered{" "}
+            {formatDateTime(profile.created_at)}
+          </p>
+        </div>
+        <StatusBadge status={profile.status} />
       </div>
+
+      {profile.review_note ? (
+        <p className="rounded-lg bg-surface-container px-4 py-3 text-sm text-on-surface">
+          <span className="font-semibold">Note shown to the user:</span> {profile.review_note}
+        </p>
+      ) : null}
 
       <dl className="rounded-lg border border-outline-variant/60 bg-surface-lowest px-4 py-2">
         <Field label="Mobile" value={profile.mobile} />
@@ -89,19 +105,14 @@ export default async function DetailPage({
         )}
       </div>
 
-      <div className="flex gap-3">
-        <form action={approveAction} className="flex-1">
-          <input type="hidden" name="profileId" value={id} />
-          <button className="w-full rounded-full bg-primary px-5 py-3 font-semibold text-on-primary">
-            Approve
-          </button>
-        </form>
-        <form action={rejectAction} className="flex-1">
-          <input type="hidden" name="profileId" value={id} />
-          <button className="w-full rounded-full border border-error px-5 py-3 font-semibold text-error">
-            Reject
-          </button>
-        </form>
+      <div className="flex flex-col gap-3">
+        <h3 className="font-display text-lg font-bold text-on-surface">Actions</h3>
+        <AccountActions profileId={id} status={profile.status} name={name} />
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h3 className="font-display text-lg font-bold text-on-surface">History</h3>
+        <ActivityList items={history} showTarget={false} />
       </div>
     </section>
   );
