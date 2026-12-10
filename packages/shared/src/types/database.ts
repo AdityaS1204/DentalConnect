@@ -4,7 +4,7 @@
 
 export type UserRole = 'clinic' | 'consultant';
 
-export type VerificationStatus = 'incomplete' | 'pending' | 'verified' | 'rejected';
+export type VerificationStatus = 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended';
 
 // NOTE: these are `type` aliases, not `interface`s, on purpose. Supabase's
 // GenericTable constrains Row/Insert/Update to `Record<string, unknown>`, and
@@ -18,6 +18,8 @@ export type ProfileRow = {
   status: VerificationStatus;
   /** Public URL of the profile photo in the `avatars` bucket. */
   avatar_url: string | null;
+  /** Latest note from the Dental Connect team (rejection / documents needed / suspension). */
+  review_note: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -131,6 +133,78 @@ export type RequestReaction = ConsultantPublicProfile & {
   reacted_at: string;
 };
 
+/** Admin account actions (admin_set_profile_status). */
+export type AdminProfileAction = 'approve' | 'reject' | 'request_documents' | 'suspend' | 'reinstate';
+
+/** One immutable admin_actions entry. */
+export type AdminActionRow = {
+  id: number;
+  admin_id: string;
+  admin_email: string | null;
+  action: AdminProfileAction | 'close_request';
+  target_type: 'profile' | 'consultation';
+  target_id: string;
+  target_name: string | null;
+  from_status: string | null;
+  to_status: string | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type AdminDashboardStats = {
+  clinics_total: number;
+  clinics_pending: number;
+  clinics_verified: number;
+  consultants_total: number;
+  consultants_pending: number;
+  consultants_verified: number;
+  suspended: number;
+  requests_active: number;
+  requests_live: number;
+  requests_completed: number;
+};
+
+export type AdminRequestFilter = 'live' | 'active' | 'completed' | 'cancelled' | 'all';
+
+/** A consultation request row in the admin monitor (admin_list_requests). */
+export type AdminRequestRow = {
+  id: string;
+  is_open: boolean;
+  specialty: string;
+  treatment: string;
+  status: ConsultationStatus;
+  mode: ConsultationMode;
+  preferred_at: string;
+  created_at: string;
+  clinic_id: string;
+  clinic_name: string | null;
+  clinic_city: string | null;
+  consultant_id: string | null;
+  consultant_name: string | null;
+  interested_count: number;
+  admin_closed_at: string | null;
+};
+
+/** Full request for the admin detail page (admin_get_request). */
+export type AdminRequestDetail = Omit<AdminRequestRow, 'interested_count'> & {
+  description: string;
+  responded_at: string | null;
+  clinic_address: string;
+  photo_keys: string[];
+  xray_keys: string[];
+  admin_close_note: string | null;
+};
+
+/** Everyone who reacted to a request (admin_request_reactions). */
+export type AdminRequestReaction = {
+  consultant_id: string;
+  full_name: string;
+  specialty: string | null;
+  city: string | null;
+  status: ReactionStatus;
+  updated_at: string;
+};
+
 export type ConsultationRequestRow = {
   id: string;
   clinic_id: string;
@@ -168,8 +242,9 @@ export type Database = {
     Tables: {
       profiles: {
         Row: ProfileRow;
-        Insert: Omit<ProfileRow, 'status' | 'avatar_url' | 'created_at' | 'updated_at'> & {
+        Insert: Omit<ProfileRow, 'status' | 'avatar_url' | 'review_note' | 'created_at' | 'updated_at'> & {
           status?: VerificationStatus;
+          review_note?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -236,6 +311,12 @@ export type Database = {
       };
       consultant_presence: {
         Row: ConsultantPresenceRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      admin_actions: {
+        Row: AdminActionRow;
         Insert: never;
         Update: never;
         Relationships: [];
@@ -315,6 +396,15 @@ export type Database = {
       };
       unread_notification_count: { Args: Record<string, never>; Returns: number };
       mark_notifications_read: { Args: { p_up_to: number }; Returns: undefined };
+      admin_set_profile_status: {
+        Args: { p_profile_id: string; p_action: AdminProfileAction; p_note?: string | null };
+        Returns: VerificationStatus;
+      };
+      admin_dashboard_stats: { Args: Record<string, never>; Returns: AdminDashboardStats[] };
+      admin_list_requests: { Args: { p_filter?: AdminRequestFilter; p_limit?: number }; Returns: AdminRequestRow[] };
+      admin_get_request: { Args: { p_id: string }; Returns: AdminRequestDetail[] };
+      admin_request_reactions: { Args: { p_id: string }; Returns: AdminRequestReaction[] };
+      admin_close_request: { Args: { p_id: string; p_note: string }; Returns: undefined };
       set_my_presence: {
         Args: { p_available: boolean; p_latitude?: number | null; p_longitude?: number | null };
         Returns: ConsultantPresenceRow;
