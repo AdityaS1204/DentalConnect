@@ -7,6 +7,7 @@ const STYLES: Record<VerificationStatus, { label: string; bg: string; fg: string
   verified: { label: 'Verified', bg: 'bg-success-container', fg: 'text-on-success-container', icon: '#14532D' },
   pending: { label: 'Under review', bg: 'bg-warning-container', fg: 'text-on-warning-container', icon: '#78350F' },
   rejected: { label: 'Rejected', bg: 'bg-light-error-container', fg: 'text-light-on-error-container', icon: '#93000A' },
+  suspended: { label: 'Suspended', bg: 'bg-light-error-container', fg: 'text-light-on-error-container', icon: '#93000A' },
   incomplete: {
     label: 'Incomplete',
     bg: 'bg-light-surface-container-high',

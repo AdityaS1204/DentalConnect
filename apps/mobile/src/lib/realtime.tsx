@@ -140,22 +140,27 @@ export function RealtimeProvider({ userId, children }: { userId: string | null; 
   return <RealtimeContext.Provider value={{ subscribe }}>{children}</RealtimeContext.Provider>;
 }
 
+/** Calls `onEvent` with every live event (pings and `resync`). No-op without a provider. */
+export function useRealtimeEvent(onEvent: (e: RealtimeEvent) => void): void {
+  const ctx = useContext(RealtimeContext);
+  const cb = useRef(onEvent);
+  useEffect(() => {
+    cb.current = onEvent;
+  });
+
+  useEffect(() => {
+    if (!ctx) return;
+    return ctx.subscribe((e) => cb.current(e));
+  }, [ctx]);
+}
+
 /**
  * Calls `onChange` when something relevant changes: any ping when no
  * `consultationId` is given (lists), or only pings for that consultation
  * (detail screens). Always called on `resync`. No-op without a provider.
  */
 export function useRealtimeRefresh(onChange: () => void, consultationId?: string | null): void {
-  const ctx = useContext(RealtimeContext);
-  const cb = useRef(onChange);
-  useEffect(() => {
-    cb.current = onChange;
+  useRealtimeEvent((e) => {
+    if (e.kind === 'resync' || !consultationId || e.consultationId === consultationId) onChange();
   });
-
-  useEffect(() => {
-    if (!ctx) return;
-    return ctx.subscribe((e) => {
-      if (e.kind === 'resync' || !consultationId || e.consultationId === consultationId) cb.current();
-    });
-  }, [ctx, consultationId]);
 }

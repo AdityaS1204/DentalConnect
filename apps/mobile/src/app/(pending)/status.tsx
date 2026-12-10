@@ -1,8 +1,8 @@
 import { submitClinicCertificate, submitConsultantDocuments } from '@dc/shared';
 import { ClockCircleIcon } from '@solar-icons/react-native/bold/clock-circle';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { toErrorMessage } from '@/lib/error-message';
-import { ScrollView, Text, View } from 'react-native';
 import { Button, DocumentUploadField, FormError, ScreenContainer } from '@/components/ui';
 import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +16,16 @@ const COPY: Record<string, { title: string; body: string }> = {
     title: 'Application not approved',
     body: 'Your application was not approved. Please contact support for the next steps.',
   },
+  suspended: {
+    title: 'Account suspended',
+    body: 'Your account has been suspended by the Dental Connect team. Please contact support if you think this is a mistake.',
+  },
+};
+
+/** The team asked for more documents (status went back to incomplete with a note). */
+const MORE_DOCS_COPY = {
+  title: 'More documents needed',
+  body: 'Our team reviewed your application and needs a little more from you. Please upload your documents again.',
 };
 
 const INCOMPLETE_COPY: Record<string, { title: string; body: string }> = {
@@ -34,10 +44,31 @@ export default function PendingStatusScreen() {
   const status = profile?.status ?? 'incomplete';
   const role = profile?.role ?? 'clinic';
 
+  const reviewNote = profile?.review_note ?? null;
   const copy =
     status === 'incomplete'
-      ? (INCOMPLETE_COPY[role] ?? INCOMPLETE_COPY.clinic)
+      ? reviewNote
+        ? MORE_DOCS_COPY
+        : (INCOMPLETE_COPY[role] ?? INCOMPLETE_COPY.clinic)
       : (COPY[status] ?? COPY.pending);
+  const alarming = status === 'rejected' || status === 'suspended';
+
+  // Check for a decision whenever the app comes back, and on pull-to-refresh.
+  const [checking, setChecking] = useState(false);
+  const check = useCallback(async () => {
+    setChecking(true);
+    try {
+      await refreshProfile();
+    } finally {
+      setChecking(false);
+    }
+  }, [refreshProfile]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void refreshProfile();
+    });
+    return () => sub.remove();
+  }, [refreshProfile]);
 
   const showClinicUpload = role === 'clinic' && status === 'incomplete';
   const showConsultantUpload = role === 'consultant' && status === 'incomplete';
@@ -76,10 +107,14 @@ export default function PendingStatusScreen() {
     <ScreenContainer>
       <ScrollView
         className="flex-1 px-page-margin"
-        contentContainerClassName="flex-grow justify-center gap-section py-section">
+        contentContainerClassName="flex-grow justify-center gap-section py-section"
+        refreshControl={<RefreshControl refreshing={checking} onRefresh={() => void check()} />}>
         <View className="items-center gap-gutter-lg">
-          <View className="h-20 w-20 items-center justify-center rounded-full bg-warning-container">
-            <ClockCircleIcon size={40} color="#92400E" />
+          <View
+            className={`h-20 w-20 items-center justify-center rounded-full ${
+              alarming ? 'bg-light-error-container' : 'bg-warning-container'
+            }`}>
+            <ClockCircleIcon size={40} color={alarming ? '#93000A' : '#92400E'} />
           </View>
           <Text className="text-center font-display text-headline-lg text-light-on-surface">
             {copy.title}
@@ -87,6 +122,14 @@ export default function PendingStatusScreen() {
           <Text className="text-center font-body text-body-md text-light-on-surface-variant">
             {copy.body}
           </Text>
+          {reviewNote && status !== 'pending' ? (
+            <View className="w-full gap-gutter-xs rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-md">
+              <Text className="font-label text-label-sm text-light-on-surface-variant">
+                Note from our team
+              </Text>
+              <Text className="font-body text-body-md text-light-on-surface">{reviewNote}</Text>
+            </View>
+          ) : null}
           {profile ? (
             <Text className="font-body text-body-sm text-light-on-surface-variant">
               Signed in as {profile.full_name} ({profile.role})

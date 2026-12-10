@@ -15,7 +15,7 @@ import React, { useEffect } from 'react';
 import { Brand } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/lib/auth-context';
 import { configureNotifications, usePushRegistration } from '@/lib/notifications';
-import { RealtimeProvider } from '@/lib/realtime';
+import { RealtimeProvider, useRealtimeEvent } from '@/lib/realtime';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 configureNotifications();
@@ -28,6 +28,18 @@ function SplashScreenController({ fontsLoaded }: { fontsLoaded: boolean }) {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [isLoading, fontsLoaded]);
+  return null;
+}
+
+/**
+ * Re-reads the profile when the team changes this account's status (e.g. a
+ * suspension), so the guards below move the user to the right screen at once.
+ */
+function AccountStatusWatcher() {
+  const { refreshProfile } = useSession();
+  useRealtimeEvent((e) => {
+    if (e.kind === 'account.status') void refreshProfile();
+  });
   return null;
 }
 
@@ -46,6 +58,7 @@ function RootNavigator() {
 
   return (
     <RealtimeProvider userId={authed && verified ? (session?.user.id ?? null) : null}>
+      <AccountStatusWatcher />
       <Stack
         screenOptions={{
           headerShown: false,
