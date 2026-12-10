@@ -70,6 +70,11 @@ function RootNavigator() {
         <Stack.Protected guard={authed && verified && role === 'consultant'}>
           <Stack.Screen name="(consultant)" />
         </Stack.Protected>
+
+        {/* Shared by both roles; pushed over the tabs from the header bell. */}
+        <Stack.Protected guard={authed && verified}>
+          <Stack.Screen name="notifications" />
+        </Stack.Protected>
       </Stack>
     </RealtimeProvider>
   );

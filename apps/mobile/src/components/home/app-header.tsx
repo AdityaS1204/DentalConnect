@@ -1,7 +1,7 @@
-import { BellIcon } from '@solar-icons/react-native/linear/bell';
 import { HospitalIcon } from '@solar-icons/react-native/bold/hospital';
 import React from 'react';
 import { Text, View } from 'react-native';
+import { NotificationBell } from '@/components/notifications';
 
 export interface AppHeaderProps {
   /** Workspace role label shown under the wordmark, e.g. "Clinic". */
@@ -21,12 +21,7 @@ export function AppHeader({ roleLabel }: AppHeaderProps) {
           <Text className="mt-0.5 font-label text-label-sm text-light-primary">{roleLabel}</Text>
         </View>
       </View>
-      {/* Notifications arrive in a later phase; the bell is shown (no unread dot) to match the design. */}
-      <View
-        accessibilityLabel="Notifications"
-        className="h-10 w-10 items-center justify-center rounded-full border border-light-outline-variant/60 bg-light-surface-container-lowest">
-        <BellIcon size={20} color="#181D19" />
-      </View>
+      <NotificationBell />
     </View>
   );
 }

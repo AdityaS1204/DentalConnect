@@ -83,3 +83,13 @@ export async function unregisterDevice(client: DentalConnectClient): Promise<voi
   registeredToken = null;
   await unregisterPushToken(client, token);
 }
+
+/** Sets the number on the app icon (where the launcher supports it). Never throws. */
+export async function setAppBadge(count: number): Promise<void> {
+  if (!supported) return;
+  try {
+    await Notifications.setBadgeCountAsync(Math.max(0, count));
+  } catch (e) {
+    console.warn('[notifications] badge failed', e);
+  }
+}
