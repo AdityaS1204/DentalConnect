@@ -3,6 +3,7 @@ import {
   getUnreadNotificationCount,
   listMyNotifications,
   markNotificationsRead,
+  notificationTime,
   registerPushToken,
   unregisterPushToken,
 } from '../notifications';
@@ -61,5 +62,18 @@ describe('inbox RPCs', () => {
 
   it('badge label', () => {
     expect([0, 1, 9, 10, 250].map(badgeLabel)).toEqual([null, '1', '9', '9+', '9+']);
+  });
+});
+
+describe('notificationTime', () => {
+  const now = new Date('2026-12-10T12:00:00Z');
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  it('formats compactly', () => {
+    expect(notificationTime(ago(20_000), now)).toBe('Just now');
+    expect(notificationTime(ago(5 * 60_000), now)).toBe('5m');
+    expect(notificationTime(ago(3 * 3_600_000), now)).toBe('3h');
+    expect(notificationTime(ago(26 * 3_600_000), now)).toBe('Yesterday');
+    expect(notificationTime(ago(4 * 86_400_000), now)).toBe('4d');
+    expect(notificationTime(ago(30 * 86_400_000), now)).toMatch(/^\d{1,2} Nov$/);
   });
 });

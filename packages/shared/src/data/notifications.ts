@@ -28,7 +28,11 @@ export async function listMyNotifications(
 ): Promise<InboxNotification[]> {
   const { data, error } = await client.rpc('list_my_notifications', { p_before: before, p_limit: limit });
   if (error) throw error;
-  return ((data as InboxNotification[] | null) ?? []).map((n) => ({ ...n, id: Number(n.id), data: n.data ?? {} }));
+  return ((data as InboxNotification[] | null) ?? []).map((n) => ({
+    ...n,
+    id: Number(n.id),
+    data: n.data ?? {},
+  }));
 }
 
 /** How many of my notifications are unread (the bell badge). */
@@ -48,4 +52,20 @@ export async function markNotificationsRead(client: DentalConnectClient, upTo: n
 export function badgeLabel(count: number): string | null {
   if (!count || count < 1) return null;
   return count > 9 ? '9+' : String(count);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Compact inbox time: "Just now", "5m", "3h", "Yesterday", "4d", then "12 Dec". */
+export function notificationTime(iso: string, now: Date = new Date()): string {
+  const t = new Date(iso);
+  const mins = Math.floor((now.getTime() - t.getTime()) / 60_000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days}d`;
+  return `${t.getDate()} ${MONTHS[t.getMonth()]}`;
 }
