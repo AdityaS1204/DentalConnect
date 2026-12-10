@@ -109,6 +109,19 @@ export type ConsultantPublicProfile = ConsultantSearchResult & {
 export type ConsultationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
 export type ConsultationMode = 'online' | 'onsite';
 export type PushPlatform = 'ios' | 'android';
+
+/** A stored notification in the user's in-app inbox (newest first). */
+export interface InboxNotification {
+  id: number;
+  /** e.g. `reaction.interested`, `consultation.new`, `account.verified`. */
+  kind: string;
+  title: string;
+  body: string;
+  /** `url` is an in-app path; `consultation_id` when about a case. */
+  data: { url?: string; consultation_id?: string; [k: string]: unknown };
+  created_at: string;
+  read_at: string | null;
+}
 export type ReactionStatus = 'interested' | 'withdrawn' | 'selected' | 'filled';
 
 /** An interested specialist on my open request (list_request_reactions). */
@@ -296,6 +309,12 @@ export type Database = {
       assign_consultant_to_request: { Args: { p_id: string; p_consultant_id: string }; Returns: undefined };
       register_push_token: { Args: { p_token: string; p_platform: PushPlatform }; Returns: undefined };
       unregister_push_token: { Args: { p_token: string }; Returns: undefined };
+      list_my_notifications: {
+        Args: { p_before?: number | null; p_limit?: number };
+        Returns: InboxNotification[];
+      };
+      unread_notification_count: { Args: Record<string, never>; Returns: number };
+      mark_notifications_read: { Args: { p_up_to: number }; Returns: undefined };
       set_my_presence: {
         Args: { p_available: boolean; p_latitude?: number | null; p_longitude?: number | null };
         Returns: ConsultantPresenceRow;
