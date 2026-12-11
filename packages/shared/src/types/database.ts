@@ -108,7 +108,7 @@ export type ConsultantPublicProfile = ConsultantSearchResult & {
   travel_radius_km: number | null;
 };
 
-export type ConsultationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed';
+export type ConsultationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed' | 'expired';
 export type ConsultationMode = 'online' | 'onsite';
 export type PushPlatform = 'ios' | 'android';
 
@@ -124,7 +124,7 @@ export interface InboxNotification {
   created_at: string;
   read_at: string | null;
 }
-export type ReactionStatus = 'interested' | 'withdrawn' | 'selected' | 'filled';
+export type ReactionStatus = 'interested' | 'withdrawn' | 'selected' | 'filled' | 'expired';
 
 /** An interested specialist on my open request (list_request_reactions). */
 export type RequestReaction = ConsultantPublicProfile & {
@@ -235,6 +235,16 @@ export type ConsultationView = Omit<ConsultationRequestRow, 'photo_keys' | 'xray
   consultant_avatar: string | null;
   consultant_specialty: string | null;
   viewer_role: 'clinic' | 'consultant';
+  /** Open requests only: when it stops taking interest. */
+  expires_at: string | null;
+  /** Agreed / proposed consultation time (the preferred time until rescheduled). */
+  scheduled_at: string;
+  /** Null while an accepted consultation awaits the specialist's confirmation. */
+  schedule_confirmed_at: string | null;
+  /** An open reschedule request: the new time, who asked, and their note. */
+  reschedule_proposed_at: string | null;
+  reschedule_proposed_by: 'clinic' | 'consultant' | null;
+  reschedule_note: string | null;
 };
 
 export type Database = {
@@ -374,9 +384,18 @@ export type Database = {
           p_consultant_id?: string | null;
           p_photo_keys?: string[];
           p_xray_keys?: string[];
+          p_expires_in_hours?: number | null;
         };
         Returns: string;
       };
+      republish_request: {
+        Args: { p_id: string; p_preferred_at: string; p_expires_in_hours?: number | null };
+        Returns: string;
+      };
+      confirm_consultation_schedule: { Args: { p_id: string }; Returns: undefined };
+      request_reschedule: { Args: { p_id: string; p_new_time: string; p_note?: string | null }; Returns: undefined };
+      respond_to_reschedule: { Args: { p_id: string; p_accept: boolean }; Returns: undefined };
+      withdraw_reschedule: { Args: { p_id: string }; Returns: undefined };
       list_my_consultations: { Args: Record<string, never>; Returns: ConsultationView[] };
       list_open_requests: { Args: Record<string, never>; Returns: ConsultationView[] };
       get_consultation: { Args: { p_id: string }; Returns: ConsultationView[] };

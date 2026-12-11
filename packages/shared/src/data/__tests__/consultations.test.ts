@@ -12,10 +12,21 @@ import {
   listMyConsultations,
   listOpenRequests,
   respondToConsultation,
+  confirmSchedule,
+  republishRequest,
+  requestReschedule,
+  respondToReschedule,
+  withdrawReschedule,
 } from '../consultations';
 import {
   consultationMeta,
   consultationRequestSchema,
+  consultationTime,
+  effectiveStatus,
+  isExpired,
+  openUntilLabel,
+  rescheduleSchema,
+  scheduleState,
   consultationStatusChip,
   consultantKpis,
   filterClinicConsultations,
@@ -65,6 +76,13 @@ const row = (over: Partial<ConsultationView>): ConsultationView => ({
   consultant_avatar: null,
   consultant_specialty: null,
   viewer_role: 'clinic',
+  expires_at: null,
+  // Server: the scheduled time starts as the preferred time.
+  scheduled_at: over.preferred_at ?? '2026-11-24T05:30:00.000Z',
+  schedule_confirmed_at: null,
+  reschedule_proposed_at: null,
+  reschedule_proposed_by: null,
+  reschedule_note: null,
   ...over,
 });
 
@@ -97,6 +115,7 @@ describe('consultation data', () => {
           p_consultant_id: 'sp-1',
           p_photo_keys: ['cases/cl/a.jpg'],
           p_xray_keys: [],
+          p_expires_in_hours: null,
         },
       ],
     ]);
@@ -113,6 +132,23 @@ describe('consultation data', () => {
       clinicAddress: 'FC Road',
     });
     expect((calls[0]![1] as { p_consultant_id: unknown }).p_consultant_id).toBeNull();
+    expect((calls[0]![1] as { p_expires_in_hours: unknown }).p_expires_in_hours).toBeNull();
+  });
+
+  it('open request passes its expiry; a direct request never does', async () => {
+    const { client, calls } = makeClient({ data: 'x' });
+    const base = {
+      specialty: 'Periodontist',
+      treatment: 'Flap Surgery',
+      description: 'Deep pockets in 36-37',
+      preferredAt: new Date(),
+      mode: 'online' as const,
+      clinicAddress: 'FC Road',
+      expiresInHours: 6,
+    };
+    await createConsultationRequest(client, base);
+    await createConsultationRequest(client, { ...base, consultantId: 'sp-1' });
+    expect(calls.map((c) => (c[1] as { p_expires_in_hours: unknown }).p_expires_in_hours)).toEqual([6, null]);
   });
 
   it('list/get/respond/cancel/complete call their RPCs and surface errors', async () => {
@@ -293,5 +329,111 @@ describe('live request reactions', () => {
     expect(reactionChip('filled')).toEqual({ label: 'Position filled', tone: 'neutral' });
     expect(reactionChip('interested').label).toBe('Interest sent');
     expect(reactionChip('selected').tone).toBe('success');
+  });
+});
+
+describe('live request expiry', () => {
+  const now = new Date('2026-11-21T10:00:00.000Z');
+  const open = row({ expires_at: '2026-11-21T09:59:00.000Z' });
+
+  it('a pending open request past its deadline reads as expired before the server sweep', () => {
+    expect(isExpired(open, now)).toBe(true);
+    expect(effectiveStatus(open, now)).toBe('expired');
+    expect(isExpired(row({ expires_at: '2026-11-21T12:00:00.000Z' }), now)).toBe(false);
+    expect(isExpired(row({ status: 'expired' }), now)).toBe(true);
+    // Direct requests and assigned ones never expire.
+    expect(isExpired(row({ is_open: false, expires_at: '2026-11-01T00:00:00.000Z' }), now)).toBe(false);
+    expect(isExpired({ ...open, consultant_id: 'sp', status: 'accepted' }, now)).toBe(false);
+  });
+
+  it('clinic Pending tab drops expired requests; chips say Expired / Request expired', () => {
+    const live = row({ id: 'live', expires_at: '2026-11-21T12:00:00.000Z' });
+    expect(filterClinicConsultations([open, live], 'pending', now).map((r) => r.id)).toEqual(['live']);
+    expect(consultationStatusChip('expired', 'clinic')).toEqual({ label: 'Expired', tone: 'neutral' });
+    expect(reactionChip('expired')).toEqual({ label: 'Request expired', tone: 'neutral' });
+  });
+
+  it('openUntilLabel only for live open requests', () => {
+    expect(openUntilLabel(row({ expires_at: '2026-11-21T12:00:00.000Z' }), now)).toMatch(/^Open until Today, /);
+    expect(openUntilLabel(open, now)).toBeNull();
+    expect(openUntilLabel(row({ is_open: false }), now)).toBeNull();
+  });
+
+  it('expired responses stay on the specialist Interested tab', () => {
+    const mine = { ...row({ id: 'x', status: 'expired' }), reaction_status: 'expired', reacted_at: '' } as MyReaction;
+    expect(filterConsultantRequests([], [], 'interested', [mine]).map((r) => r.id)).toEqual(['x']);
+  });
+
+  it('expiry choice must be one of the offered options', () => {
+    const base = {
+      treatment: 'Flap Surgery',
+      description: 'Deep pockets in 36-37',
+      preferredAt: new Date(Date.now() + 86_400_000),
+      mode: 'online',
+      clinicAddress: 'FC Road, Pune',
+    };
+    expect(consultationRequestSchema.safeParse({ ...base, expiresInHours: 12 }).success).toBe(true);
+    expect(consultationRequestSchema.safeParse({ ...base, expiresInHours: 5 }).success).toBe(false);
+    expect(consultationRequestSchema.safeParse(base).success).toBe(true);
+  });
+
+  it('republishRequest maps its arguments', async () => {
+    const { client, calls } = makeClient({ data: 'new' });
+    await expect(republishRequest(client, 'r1', new Date('2026-11-25T05:30:00.000Z'), 12)).resolves.toBe('new');
+    expect(calls).toEqual([
+      ['republish_request', { p_id: 'r1', p_preferred_at: '2026-11-25T05:30:00.000Z', p_expires_in_hours: 12 }],
+    ]);
+  });
+});
+
+describe('scheduling', () => {
+  it('scheduleState follows confirmation and open proposals', () => {
+    expect(scheduleState(row({}))).toBe('none');
+    expect(scheduleState(row({ status: 'accepted' }))).toBe('awaiting_confirmation');
+    expect(scheduleState(row({ status: 'accepted', schedule_confirmed_at: 'x' }))).toBe('confirmed');
+    expect(
+      scheduleState(row({ status: 'accepted', schedule_confirmed_at: 'x', reschedule_proposed_at: 'y' })),
+    ).toBe('reschedule_requested');
+  });
+
+  it('upcoming + meta use the scheduled time, not the original preference', () => {
+    const now = new Date('2026-11-21T10:00:00.000Z');
+    const moved = row({
+      status: 'accepted',
+      consultant_id: 'sp',
+      preferred_at: '2026-11-20T05:30:00.000Z',
+      scheduled_at: '2026-11-23T05:30:00.000Z',
+    });
+    expect(consultationTime(moved).toISOString()).toBe('2026-11-23T05:30:00.000Z');
+    expect(nextUpcomingConsultation([moved], now)?.id).toBe('r');
+    expect(consultantKpis([moved], [], now).upcoming).toBe(1);
+    expect(consultationMeta(moved, now)).toBe(`${formatRelativeDay(new Date('2026-11-23T05:30:00.000Z'), now)} · Online`);
+  });
+
+  it('reschedule form needs a future time and a short note', () => {
+    const future = new Date(Date.now() + 3_600_000);
+    expect(rescheduleSchema.safeParse({ newTime: future, note: 'Patient travelling' }).success).toBe(true);
+    expect(rescheduleSchema.safeParse({ newTime: new Date(Date.now() - 1000) }).success).toBe(false);
+    expect(rescheduleSchema.safeParse({ newTime: future, note: 'x'.repeat(301) }).success).toBe(false);
+  });
+
+  it('RPC wrappers map arguments and surface errors', async () => {
+    const { client, calls } = makeClient();
+    await confirmSchedule(client, 'c1');
+    await requestReschedule(client, 'c1', new Date('2026-11-25T05:30:00.000Z'), '  Patient travelling ');
+    await requestReschedule(client, 'c1', new Date('2026-11-25T05:30:00.000Z'), '   ');
+    await respondToReschedule(client, 'c1', false);
+    await withdrawReschedule(client, 'c1');
+    expect(calls).toEqual([
+      ['confirm_consultation_schedule', { p_id: 'c1' }],
+      ['request_reschedule', { p_id: 'c1', p_new_time: '2026-11-25T05:30:00.000Z', p_note: 'Patient travelling' }],
+      ['request_reschedule', { p_id: 'c1', p_new_time: '2026-11-25T05:30:00.000Z', p_note: null }],
+      ['respond_to_reschedule', { p_id: 'c1', p_accept: false }],
+      ['withdraw_reschedule', { p_id: 'c1' }],
+    ]);
+    const failing = makeClient({ error: { message: 'Only the specialist confirms the time' } }).client;
+    await expect(confirmSchedule(failing, 'c1')).rejects.toMatchObject({
+      message: 'Only the specialist confirms the time',
+    });
   });
 });

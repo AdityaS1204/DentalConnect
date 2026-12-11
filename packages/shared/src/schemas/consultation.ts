@@ -31,6 +31,15 @@ export const findTreatment = (treatment: string | null | undefined) =>
 export const MAX_CASE_FILES = 10;
 export const CASE_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
 
+/** How long an open request stays open (Publish form). Capped at the preferred time server-side. */
+export const EXPIRY_OPTIONS = [
+  { hours: 6, label: '6 hours' },
+  { hours: 12, label: '12 hours' },
+  { hours: 24, label: '24 hours' },
+  { hours: 72, label: '3 days' },
+] as const;
+export const DEFAULT_EXPIRY_HOURS = 24;
+
 export const consultationRequestSchema = z.object({
   treatment: z
     .string({ required_error: 'Select the required treatment' })
@@ -45,7 +54,21 @@ export const consultationRequestSchema = z.object({
     .refine((d) => d.getTime() > Date.now(), 'Pick a time in the future'),
   mode: z.enum(['online', 'onsite'], { required_error: 'Choose a consultation mode' }),
   clinicAddress: z.string().trim().min(5, 'Enter the clinic address'),
+  /** Open requests only (ignored for direct requests). */
+  expiresInHours: z
+    .number()
+    .refine((h) => EXPIRY_OPTIONS.some((o) => o.hours === h), 'Choose how long the request stays open')
+    .optional(),
 });
+
+/** Reschedule sheet: a new time in the future and an optional note for the other side. */
+export const rescheduleSchema = z.object({
+  newTime: z
+    .date({ required_error: 'Pick a new date and time', invalid_type_error: 'Pick a new date and time' })
+    .refine((d) => d.getTime() > Date.now(), 'Pick a time in the future'),
+  note: z.string().trim().max(300, 'Keep the note under 300 characters').optional(),
+});
+export type RescheduleForm = z.infer<typeof rescheduleSchema>;
 
 export type ConsultationRequestForm = z.infer<typeof consultationRequestSchema>;
 
@@ -71,7 +94,53 @@ export function consultationStatusChip(
       return { label: 'Declined', tone: 'error' };
     case 'cancelled':
       return { label: 'Cancelled', tone: 'neutral' };
+    case 'expired':
+      return { label: 'Expired', tone: 'neutral' };
   }
+}
+
+type ExpiryFields = Pick<ConsultationView, 'status' | 'is_open' | 'consultant_id' | 'expires_at'>;
+
+/**
+ * An open request past its deadline. The server sweeps these to `expired` every
+ * minute; this also covers the gap before the sweep.
+ */
+export function isExpired(c: ExpiryFields, now: Date = new Date()): boolean {
+  if (c.status === 'expired') return true;
+  return (
+    c.status === 'pending' &&
+    c.is_open &&
+    !c.consultant_id &&
+    !!c.expires_at &&
+    new Date(c.expires_at).getTime() <= now.getTime()
+  );
+}
+
+/** Status to show and filter by (pending-but-past-deadline reads as expired). */
+export function effectiveStatus(c: ExpiryFields, now: Date = new Date()): ConsultationStatus {
+  return isExpired(c, now) ? 'expired' : c.status;
+}
+
+/** When the consultation happens: the agreed / proposed time, else the clinic's preferred time. */
+export function consultationTime(c: Pick<ConsultationView, 'preferred_at'> & { scheduled_at?: string | null }): Date {
+  return new Date(c.scheduled_at ?? c.preferred_at);
+}
+
+export type ScheduleState = 'none' | 'awaiting_confirmation' | 'confirmed' | 'reschedule_requested';
+
+/** Where an accepted consultation's time stands. */
+export function scheduleState(
+  c: Pick<ConsultationView, 'status' | 'schedule_confirmed_at' | 'reschedule_proposed_at'>,
+): ScheduleState {
+  if (c.status !== 'accepted') return 'none';
+  if (c.reschedule_proposed_at) return 'reschedule_requested';
+  return c.schedule_confirmed_at ? 'confirmed' : 'awaiting_confirmation';
+}
+
+/** "Open until Today, 5:00 PM" for a live open request; null otherwise. */
+export function openUntilLabel(c: ExpiryFields, now: Date = new Date()): string | null {
+  if (!c.is_open || c.status !== 'pending' || c.consultant_id || !c.expires_at || isExpired(c, now)) return null;
+  return `Open until ${formatRelativeDay(new Date(c.expires_at), now)}`;
 }
 
 export const MODE_LABEL: Record<ConsultationMode, string> = { online: 'Online', onsite: 'On-site' };
@@ -108,15 +177,18 @@ export function formatRelativeDay(d: Date, now: Date = new Date(), withTime = tr
 export const formatDateTime = (d: Date) => `${formatDay(d)} at ${formatTime(d)}`;
 
 /** Clinic list meta line: "24 Nov, 2026 · Online" (or "Today, 5:00 PM · Online"). */
-export function consultationMeta(c: Pick<ConsultationView, 'preferred_at' | 'mode'>, now = new Date()): string {
-  return `${formatRelativeDay(new Date(c.preferred_at), now)} · ${MODE_LABEL[c.mode]}`;
+export function consultationMeta(
+  c: Pick<ConsultationView, 'preferred_at' | 'mode'> & { scheduled_at?: string | null },
+  now = new Date(),
+): string {
+  return `${formatRelativeDay(consultationTime(c), now)} · ${MODE_LABEL[c.mode]}`;
 }
 
 export type ClinicConsultationFilter = 'all' | 'pending' | 'accepted' | 'completed';
 export type ConsultantRequestFilter = 'new' | 'interested' | 'accepted' | 'completed';
 
-export function filterClinicConsultations(rows: ConsultationView[], f: ClinicConsultationFilter) {
-  return f === 'all' ? rows : rows.filter((r) => r.status === f);
+export function filterClinicConsultations(rows: ConsultationView[], f: ClinicConsultationFilter, now = new Date()) {
+  return f === 'all' ? rows : rows.filter((r) => effectiveStatus(r, now) === f);
 }
 
 /** Open requests I've already shown interest in (they move to the Interested tab). */
@@ -141,7 +213,9 @@ export function filterConsultantRequests(
     );
   }
   if (f === 'interested') {
-    return reactions.filter((r) => r.reaction_status === 'interested' || r.reaction_status === 'filled');
+    return reactions.filter(
+      (r) => r.reaction_status === 'interested' || r.reaction_status === 'filled' || r.reaction_status === 'expired',
+    );
   }
   return mine.filter((r) => r.status === f);
 }
@@ -157,6 +231,8 @@ export function reactionChip(status: ReactionStatus): { label: string; tone: Sta
       return { label: 'Position filled', tone: 'neutral' };
     case 'withdrawn':
       return { label: 'Withdrawn', tone: 'neutral' };
+    case 'expired':
+      return { label: 'Request expired', tone: 'neutral' };
   }
 }
 
@@ -164,8 +240,8 @@ export function reactionChip(status: ReactionStatus): { label: string; tone: Sta
 export function nextUpcomingConsultation(rows: ConsultationView[], now = new Date()): ConsultationView | null {
   return (
     rows
-      .filter((r) => r.status === 'accepted' && new Date(r.preferred_at).getTime() >= now.getTime())
-      .sort((a, b) => a.preferred_at.localeCompare(b.preferred_at))[0] ?? null
+      .filter((r) => r.status === 'accepted' && consultationTime(r).getTime() >= now.getTime())
+      .sort((a, b) => consultationTime(a).getTime() - consultationTime(b).getTime())[0] ?? null
   );
 }
 
@@ -178,8 +254,7 @@ export function consultantKpis(
 ) {
   return {
     newRequests: filterConsultantRequests(mine, open, 'new', reactions).length,
-    upcoming: mine.filter((r) => r.status === 'accepted' && new Date(r.preferred_at).getTime() >= now.getTime())
-      .length,
+    upcoming: mine.filter((r) => r.status === 'accepted' && consultationTime(r).getTime() >= now.getTime()).length,
     completed: mine.filter((r) => r.status === 'completed').length,
   };
 }
