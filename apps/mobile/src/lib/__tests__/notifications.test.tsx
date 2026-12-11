@@ -20,6 +20,10 @@ const mockN = {
 };
 jest.mock('expo-notifications', () => mockN);
 
+// jest-expo reports Expo Go; tests run as a development build unless they say otherwise.
+let mockExpoGo = false;
+jest.mock('expo', () => ({ isRunningInExpoGo: () => mockExpoGo }));
+
 let mockProjectId: string | undefined = 'proj-1';
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -42,7 +46,13 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 // Loaded after the mock objects above exist (imports would be hoisted above them).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const notifications = require('@/lib/notifications') as typeof import('@/lib/notifications');
-const { NotificationTapHandler, notificationHref, registerDevice, unregisterDevice } = notifications;
+const { NotificationTapHandler, notificationHref, registerDevice, unregisterDevice, usePushRegistration } =
+  notifications;
+
+function PushProbe() {
+  usePushRegistration(true);
+  return null;
+}
 
 const tap = (id: string, data: unknown, action = mockN.DEFAULT_ACTION_IDENTIFIER) => ({
   actionIdentifier: action,
@@ -53,6 +63,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockResponse = null;
   mockProjectId = 'proj-1';
+  mockExpoGo = false;
   mockN.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
 });
 
@@ -111,11 +122,34 @@ describe('registerDevice / unregisterDevice', () => {
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
+  it('skips push entirely in Expo Go (its push APIs throw on Android)', async () => {
+    mockExpoGo = true;
+    await expect(registerDevice(client)).resolves.toBeNull();
+    expect(mockN.getPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockN.setNotificationChannelAsync).not.toHaveBeenCalled();
+    expect(mockN.getExpoPushTokenAsync).not.toHaveBeenCalled();
+    expect(mockRegister).not.toHaveBeenCalled();
+  });
+
   it('skips without an EAS projectId', async () => {
     mockProjectId = undefined;
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(registerDevice(client)).resolves.toBeNull();
     expect(mockN.getExpoPushTokenAsync).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('usePushRegistration', () => {
+  it('listens for token changes in a development build', async () => {
+    await render(<PushProbe />);
+    expect(mockN.addPushTokenListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing in Expo Go instead of crashing', async () => {
+    mockExpoGo = true;
+    await render(<PushProbe />);
+    expect(mockN.addPushTokenListener).not.toHaveBeenCalled();
+    expect(mockN.getPermissionsAsync).not.toHaveBeenCalled();
   });
 });

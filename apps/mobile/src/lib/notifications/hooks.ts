@@ -16,7 +16,7 @@ const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 export function usePushRegistration(enabled: boolean): void {
   useEffect(() => {
     // Expo Go has no remote push (addPushTokenListener throws on Android): skip it.
-    if (!enabled || !pushSupported || !supabase) return;
+    if (!enabled || !pushSupported() || !supabase) return;
     const client = supabase;
     const register = () =>
       registerDevice(client).catch((e) => console.warn('[notifications] register failed', e));

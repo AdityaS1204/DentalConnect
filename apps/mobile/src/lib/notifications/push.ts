@@ -20,10 +20,10 @@ const supported = Platform.OS === 'ios' || Platform.OS === 'android';
  * throw). Same check expo-notifications itself uses, so development builds
  * still get push.
  */
-const isExpoGo = isRunningInExpoGo();
-
 /** Whether this runtime can register for remote push (not web, not Expo Go). */
-export const pushSupported = supported && !isExpoGo;
+export function pushSupported(): boolean {
+  return supported && !isRunningInExpoGo();
+}
 
 /** Show banners for notifications that arrive while the app is open. */
 export function configureNotifications(): void {
@@ -57,7 +57,7 @@ export function easProjectId(): string | null {
 
 /** Asks for permission if needed; returns the Expo push token, or null if unavailable/denied. */
 export async function getExpoPushToken(): Promise<string | null> {
-  if (!pushSupported) return null;
+  if (!pushSupported()) return null;
   await ensureChannels();
 
   const current = await Notifications.getPermissionsAsync();
