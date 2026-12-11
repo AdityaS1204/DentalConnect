@@ -14,6 +14,16 @@ export const CONSULTATIONS_CHANNEL = 'consultations';
 
 const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
+/**
+ * Remote push was removed from Expo Go in SDK 53 (on Android the push APIs
+ * throw). `appOwnership` is deprecated but, unlike `executionEnvironment`,
+ * tells Expo Go apart from development builds, so push keeps working there.
+ */
+const isExpoGo = Constants.appOwnership === 'expo';
+
+/** Whether this runtime can register for remote push (not web, not Expo Go). */
+export const pushSupported = supported && !isExpoGo;
+
 /** Show banners for notifications that arrive while the app is open. */
 export function configureNotifications(): void {
   if (!supported) return;
@@ -46,7 +56,7 @@ export function easProjectId(): string | null {
 
 /** Asks for permission if needed; returns the Expo push token, or null if unavailable/denied. */
 export async function getExpoPushToken(): Promise<string | null> {
-  if (!supported) return null;
+  if (!pushSupported) return null;
   await ensureChannels();
 
   const current = await Notifications.getPermissionsAsync();

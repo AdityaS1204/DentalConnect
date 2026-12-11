@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { supabase } from '../supabase';
-import { registerDevice } from './push';
+import { pushSupported, registerDevice } from './push';
 import { notificationHref } from './routing';
 
 const supported = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -15,7 +15,8 @@ const supported = Platform.OS === 'ios' || Platform.OS === 'android';
  */
 export function usePushRegistration(enabled: boolean): void {
   useEffect(() => {
-    if (!enabled || !supported || !supabase) return;
+    // Expo Go has no remote push (addPushTokenListener throws on Android): skip it.
+    if (!enabled || !pushSupported || !supabase) return;
     const client = supabase;
     const register = () =>
       registerDevice(client).catch((e) => console.warn('[notifications] register failed', e));
