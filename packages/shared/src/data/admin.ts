@@ -38,6 +38,8 @@ export interface AdminAccountItem {
   docsUploaded: number;
   docsRequired: number;
   reviewNote: string | null;
+  /** Public avatar URL, if the user uploaded one. */
+  avatarUrl: string | null;
 }
 
 export interface VerificationDetail {
@@ -81,7 +83,7 @@ export async function listAdminAccounts(
   let q = client
     .from('profiles')
     .select(
-      'id, full_name, status, created_at, review_note, ' +
+      'id, full_name, status, created_at, review_note, avatar_url, ' +
         'clinic_profiles(clinic_name, city, owner_dentist_name, registration_id, certificate_key), ' +
         'consultant_profiles(specialty, current_city, qualifications, dci_registration_no, dci_doc_key, mds_doc_key)',
     )
@@ -96,6 +98,7 @@ export async function listAdminAccounts(
     status: VerificationStatus;
     created_at: string;
     review_note: string | null;
+    avatar_url?: string | null;
     clinic_profiles?: ClinicEmbed | ClinicEmbed[] | null;
     consultant_profiles?: ConsultantEmbed | ConsultantEmbed[] | null;
   }>;
@@ -118,6 +121,7 @@ export async function listAdminAccounts(
         : Number(!!consultant?.dci_doc_key) + Number(!!consultant?.mds_doc_key),
       docsRequired: isClinic ? 1 : 2,
       reviewNote: row.review_note ?? null,
+      avatarUrl: row.avatar_url ?? null,
     };
   });
 

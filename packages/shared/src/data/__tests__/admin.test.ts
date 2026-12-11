@@ -111,6 +111,7 @@ describe('listAdminAccounts', () => {
         docsUploaded: 1,
         docsRequired: 1,
         reviewNote: null,
+        avatarUrl: null,
       },
     ]);
     expect(calls.eqs).toEqual([
