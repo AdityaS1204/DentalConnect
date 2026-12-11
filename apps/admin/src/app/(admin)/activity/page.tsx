@@ -1,5 +1,6 @@
 import { listAdminActions } from "@dc/shared";
 import { ActivityList } from "@/components/activity-list";
+import { PageHeader } from "@/components/page-ui";
 import { profileRoles } from "@/lib/profile-roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,13 +12,11 @@ export default async function ActivityPage() {
   const items = await listAdminActions(supabase, { limit: 200 });
   const roles = await profileRoles(supabase, items);
   return (
-    <section className="flex flex-col gap-5">
-      <div>
-        <h2 className="font-display text-xl font-bold text-on-surface">Activity log</h2>
-        <p className="text-sm text-on-surface-variant">
-          Every admin decision, with who made it and why. Entries can&apos;t be edited or deleted.
-        </p>
-      </div>
+    <section className="flex flex-col gap-6">
+      <PageHeader
+        title="Activity Log"
+        description="Every admin decision, with who made it and why. Entries can't be edited or deleted."
+      />
       <ActivityList items={items} roles={roles} />
     </section>
   );

@@ -29,7 +29,7 @@ const STATUS: Record<string, { label: string; tone: keyof typeof TONES }> = {
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const s = STATUS[status] ?? { label: status, tone: "neutral" as const };
   return (
-    <span className={`inline-block shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${TONES[s.tone]}`}>
+    <span className={`inline-block shrink-0 rounded-full px-2.5 py-1 text-[11px] leading-[14px] font-semibold tracking-[0.3px] ${TONES[s.tone]}`}>
       {label ?? s.label}
     </span>
   );

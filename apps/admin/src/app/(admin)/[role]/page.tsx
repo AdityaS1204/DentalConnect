@@ -1,8 +1,7 @@
 import { listAdminAccounts, type UserRole, type VerificationStatus } from "@dc/shared";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDate } from "@/components/format";
-import { StatusBadge } from "@/components/status-badge";
+import { AccountsTable } from "@/components/accounts-table";
+import { EmptyState, PageHeader, Segmented } from "@/components/page-ui";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +35,15 @@ export default async function AccountsPage({
   const hrefFor = (s: string) => `/${role}?status=${s}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
   return (
-    <section className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-display text-xl font-bold text-on-surface">
-          {isClinic ? "Clinics" : "Specialists"}
-        </h2>
+    <>
+      <PageHeader
+        title={isClinic ? "Clinics" : "Specialists"}
+        description={
+          isClinic
+            ? "Clinic registrations and their establishment certificates."
+            : "Specialist applications, qualifications and DCI credentials."
+        }
+      >
         <form className="flex gap-2" action={`/${role}`}>
           <input type="hidden" name="status" value={status} />
           <input
@@ -51,84 +54,23 @@ export default async function AccountsPage({
             }
             className="w-72 rounded-full border border-outline-variant bg-surface-lowest px-4 py-2 text-sm outline-none focus:border-primary"
           />
-          <button className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
+          <button className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-container">
             Search
           </button>
         </form>
-      </div>
+      </PageHeader>
 
-      <nav className="flex flex-wrap gap-2" aria-label="Filter by status">
-        {STATUSES.map((s) => (
-          <Link
-            key={s.value}
-            href={hrefFor(s.value)}
-            aria-current={s.value === status ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-              s.value === status
-                ? "bg-primary-soft text-on-primary-soft"
-                : "border border-outline-variant text-on-surface-variant"
-            }`}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </nav>
+      <Segmented
+        label="Filter by status"
+        value={status}
+        options={STATUSES.map((s) => ({ value: s.value, label: s.label, href: hrefFor(s.value) }))}
+      />
 
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-outline-variant bg-surface-low p-6 text-center text-sm text-on-surface-variant">
-          {q ? "No matches." : "Nothing here."}
-        </p>
+        <EmptyState>{q ? "No matches." : "Nothing here."}</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-outline-variant/60 bg-surface-lowest">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-outline-variant/60 text-xs uppercase tracking-wide text-on-surface-variant">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="px-4 py-3 font-semibold">{isClinic ? "Owner dentist" : "Qualifications"}</th>
-                <th className="px-4 py-3 font-semibold">Registered</th>
-                <th className="px-4 py-3 font-semibold">{isClinic ? "City / Reg. ID" : "City / DCI no."}</th>
-                <th className="px-4 py-3 font-semibold">Documents</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/40">
-              {items.map((i) => (
-                <tr key={i.id} className="hover:bg-surface-low">
-                  <td className="px-4 py-3">
-                    <span className="block font-semibold text-on-surface">
-                      {isClinic ? i.primaryLabel : i.fullName}
-                    </span>
-                    <span className="block text-on-surface-variant">
-                      {isClinic ? i.fullName : i.primaryLabel}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-on-surface-variant">{i.detailLabel || "—"}</td>
-                  <td className="px-4 py-3 text-on-surface-variant">{formatDate(i.createdAt)}</td>
-                  <td className="px-4 py-3 text-on-surface-variant">
-                    <span className="block">{i.secondaryLabel || "—"}</span>
-                    <span className="block">{i.regNo || "—"}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      status={i.docsUploaded >= i.docsRequired ? "verified" : "incomplete"}
-                      label={`${i.docsUploaded}/${i.docsRequired} uploaded`}
-                    />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={i.status} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Link href={`/${role}/${i.id}`} className="font-semibold text-primary hover:underline">
-                      View
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AccountsTable role={role} items={items} />
       )}
-    </section>
+    </>
   );
 }

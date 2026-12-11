@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Outfit } from "next/font/google";
+import { Instrument_Sans, Outfit, Spline_Sans_Mono } from "next/font/google";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -14,6 +14,12 @@ const instrument = Instrument_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
+const mono = Spline_Sans_Mono({
+  variable: "--font-spline-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
+
 export const metadata: Metadata = {
   title: "Dental Connect — Admin",
   description: "Verification review panel for Dental Connect.",
@@ -21,7 +27,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${outfit.variable} ${instrument.variable} antialiased`}>
+    <html lang="en" className={`${outfit.variable} ${instrument.variable} ${mono.variable} antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

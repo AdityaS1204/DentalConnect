@@ -1,8 +1,9 @@
-import { isCurrentUserAdmin } from "@dc/shared";
+import { getAdminStats, isCurrentUserAdmin } from "@dc/shared";
 import type { User } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminNav } from "@/components/admin-nav";
+import { Icon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/server";
 import { signOutAction } from "./actions";
 
@@ -42,23 +43,58 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     );
   }
 
+  // Pending counts for the sidebar badges; the panel still renders if this fails.
+  let pending = { clinics: 0, consultants: 0 };
+  try {
+    const stats = await getAdminStats(supabase);
+    pending = { clinics: stats.clinics_pending, consultants: stats.consultants_pending };
+  } catch {
+    // badges just stay hidden
+  }
+  const initials = (user.email ?? "A").slice(0, 2).toUpperCase();
+
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
-      <header className="flex flex-col gap-3 border-b border-outline-variant/60 bg-surface-lowest px-5 py-4">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="font-display text-lg font-bold text-on-surface">Dental Connect · Admin</h1>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-on-surface-variant sm:inline">{user.email}</span>
-            <form action={signOutAction}>
-              <button className="rounded-full border border-outline-variant px-4 py-1.5 text-sm font-semibold text-on-surface">
-                Sign out
-              </button>
-            </form>
+    <div className="flex min-h-screen flex-col bg-surface md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-4 border-b border-outline-variant/60 bg-surface-lowest p-4 md:sticky md:top-0 md:h-screen md:w-64 md:justify-between md:border-r md:border-b-0">
+        <div className="flex flex-col gap-6">
+          <div className="flex items-center gap-2 px-2">
+            <div className="flex size-9 items-center justify-center rounded-md bg-primary text-xl text-on-primary">
+              <Icon name="tooth" fill="currentColor" strokeWidth={0} />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-display text-base leading-[22px] font-semibold text-on-surface">
+                Dental Connect
+              </span>
+              <span className="text-[11px] leading-[14px] font-semibold tracking-[0.3px] text-primary">
+                Super Admin
+              </span>
+            </div>
           </div>
+          <AdminNav pending={pending} />
         </div>
-        <AdminNav />
-      </header>
-      <div className="flex-1 px-5 py-6">{children}</div>
+
+        <div className="flex items-center gap-2 border-t border-outline-variant/40 px-2 pt-3">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-on-primary">
+            {initials}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm leading-5 font-semibold text-on-surface">Admin Console</span>
+            <span className="truncate text-xs leading-4 text-on-surface-variant" title={user.email}>
+              {user.email}
+            </span>
+          </div>
+          <form action={signOutAction}>
+            <button
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex size-8 items-center justify-center rounded-full text-lg text-on-surface-variant hover:bg-surface-low"
+            >
+              <Icon name="logout" />
+            </button>
+          </form>
+        </div>
+      </aside>
+      <main className="flex min-w-0 flex-1 flex-col gap-6 p-6">{children}</main>
     </div>
   );
 }

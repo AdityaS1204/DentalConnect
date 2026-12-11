@@ -1,6 +1,7 @@
 import { adminListRequests, type AdminRequestFilter } from "@dc/shared";
 import Link from "next/link";
 import { formatDateTime } from "@/components/format";
+import { PageHeader, Segmented } from "@/components/page-ui";
 import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,24 +23,16 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const rows = await adminListRequests(supabase, filter);
 
   return (
-    <section className="flex flex-col gap-5">
-      <h2 className="font-display text-xl font-bold text-on-surface">Consultation requests</h2>
-      <nav className="flex flex-wrap gap-2" aria-label="Filter requests">
-        {FILTERS.map((f) => (
-          <Link
-            key={f.value}
-            href={`/requests?filter=${f.value}`}
-            aria-current={f.value === filter ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-              f.value === filter
-                ? "bg-primary-soft text-on-primary-soft"
-                : "border border-outline-variant text-on-surface-variant"
-            }`}
-          >
-            {f.label}
-          </Link>
-        ))}
-      </nav>
+    <section className="flex flex-col gap-6">
+      <PageHeader
+        title="Live Requests"
+        description="Monitor consultation requests across the platform and close inappropriate ones."
+      />
+      <Segmented
+        label="Filter requests"
+        value={filter}
+        options={FILTERS.map((f) => ({ value: f.value, label: f.label, href: `/requests?filter=${f.value}` }))}
+      />
 
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed border-outline-variant bg-surface-low p-6 text-center text-sm text-on-surface-variant">

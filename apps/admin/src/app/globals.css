@@ -13,6 +13,7 @@
   --color-surface-lowest: #ffffff;
   --color-surface-low: #f0f5ee;
   --color-surface-container: #ebefe8;
+  --color-surface-container-high: #e5e9e2;
   --color-on-surface: #181d19;
   --color-on-surface-variant: #3f4941;
   --color-outline: #6f7a70;
@@ -37,6 +38,7 @@
 
   --font-display: var(--font-outfit), ui-sans-serif, sans-serif;
   --font-body: var(--font-instrument), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-spline-mono), ui-monospace, monospace;
 }
 
 html,
