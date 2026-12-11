@@ -4,6 +4,7 @@
  * signed-in user. Server-side sending lives in the notify-dispatch Edge
  * Function. Local (on-device) notifications will be scheduled from here too.
  */
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -16,10 +17,10 @@ const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 /**
  * Remote push was removed from Expo Go in SDK 53 (on Android the push APIs
- * throw). `appOwnership` is deprecated but, unlike `executionEnvironment`,
- * tells Expo Go apart from development builds, so push keeps working there.
+ * throw). Same check expo-notifications itself uses, so development builds
+ * still get push.
  */
-const isExpoGo = Constants.appOwnership === 'expo';
+const isExpoGo = isRunningInExpoGo();
 
 /** Whether this runtime can register for remote push (not web, not Expo Go). */
 export const pushSupported = supported && !isExpoGo;
