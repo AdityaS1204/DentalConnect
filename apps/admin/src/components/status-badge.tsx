@@ -18,6 +18,7 @@ const STATUS: Record<string, { label: string; tone: keyof typeof TONES }> = {
   declined: { label: "Declined", tone: "neutral" },
   cancelled: { label: "Cancelled", tone: "neutral" },
   completed: { label: "Completed", tone: "success" },
+  expired: { label: "Expired", tone: "neutral" },
   // reactions
   interested: { label: "Interested", tone: "primary" },
   withdrawn: { label: "Withdrawn", tone: "neutral" },

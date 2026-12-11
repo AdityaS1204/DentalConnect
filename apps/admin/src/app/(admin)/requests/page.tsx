@@ -11,7 +11,7 @@ const FILTERS: { value: AdminRequestFilter; label: string }[] = [
   { value: "live", label: "Live" },
   { value: "active", label: "Active" },
   { value: "completed", label: "Completed" },
-  { value: "cancelled", label: "Cancelled / declined" },
+  { value: "cancelled", label: "Cancelled / expired" },
   { value: "all", label: "All" },
 ];
 
