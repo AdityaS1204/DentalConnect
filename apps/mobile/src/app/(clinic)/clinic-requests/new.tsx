@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CONSULTATION_TREATMENTS,
+  DEFAULT_EXPIRY_HOURS,
   consultationRequestSchema,
   createConsultationRequest,
   findTreatment,
@@ -18,7 +19,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { CaseImagesField, DateTimeField, type CaseImages } from '@/components/consultations';
+import { CaseImagesField, DateTimeField, ExpiryField, type CaseImages } from '@/components/consultations';
 import { useAsyncValue } from '@/components/home';
 import { ContextualHeader, Avatar } from '@/components/profile';
 import { FormError, ScreenContainer, SelectField, TextField } from '@/components/ui';
@@ -90,6 +91,7 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
       description: '',
       mode: allowed.includes('onsite') ? 'onsite' : allowed[0],
       clinicAddress: address,
+      expiresInHours: consultant ? undefined : DEFAULT_EXPIRY_HOURS,
     },
   });
 
@@ -113,6 +115,7 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
         consultantId: consultant?.id ?? null,
         photoKeys,
         xrayKeys,
+        expiresInHours: consultant ? null : values.expiresInHours,
       });
       router.replace({ pathname: '/clinic-requests/[id]', params: { id } });
     } catch (e) {
@@ -181,6 +184,15 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
                 <DateTimeField value={value} onChange={onChange} error={errors.preferredAt?.message} />
               )}
             />
+            {consultant ? null : (
+              <Controller
+                control={control}
+                name="expiresInHours"
+                render={({ field: { onChange, value } }) => (
+                  <ExpiryField value={value ?? DEFAULT_EXPIRY_HOURS} onChange={onChange} />
+                )}
+              />
+            )}
             <Controller
               control={control}
               name="mode"
@@ -258,7 +270,7 @@ function Recipient({ consultant }: { consultant: ConsultantPublicProfile | null 
         <UsersGroupRoundedIcon size={22} color="#006A3B" />
       </View>
       <Text className="flex-1 font-body text-body-sm text-light-on-surface-variant">
-        Sent to verified specialists near your clinic. The first to accept takes the case.
+        Sent to verified specialists near your clinic. Interested specialists appear here and you choose one.
       </Text>
     </View>
   );

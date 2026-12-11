@@ -1,6 +1,8 @@
 import {
   completeConsultation,
+  effectiveStatus,
   getConsultation,
+  requestReschedule,
   getMyReaction,
   reactToRequest,
   respondToConsultation,
@@ -16,7 +18,9 @@ import {
   CaseDescription,
   ConsultationStatusPill,
   LogisticsCard,
+  ScheduleCard,
   SpecialtyTile,
+  TimeSheet,
   useLiveValue,
 } from '@/components/consultations';
 import { ContextualHeader } from '@/components/profile';
@@ -83,9 +87,14 @@ function Details({
 }) {
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const openPending = c.is_open && c.status === 'pending' && !c.consultant_id;
+  const [sheet, setSheet] = useState(false);
+  const status = effectiveStatus(c);
+  const openPending = c.is_open && status === 'pending' && !c.consultant_id;
   const interested = openPending && reaction === 'interested';
   const filled = reaction === 'filled';
+  // Expired before the clinic chose anyone (my interest, if any, lapsed with it).
+  const expired = status === 'expired' || reaction === 'expired';
+  const closed = filled || expired;
   const directPending = !c.is_open && c.status === 'pending';
 
   const act = async (kind: Action) => {
@@ -131,16 +140,21 @@ function Details({
         {/* Procedure & referring clinic card */}
         <View className="flex-row items-center justify-between gap-gutter-md rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest p-gutter-lg">
           <View className="flex-1 flex-row items-center gap-gutter-md">
-            <SpecialtyTile specialty={c.specialty} size={48} muted={filled} />
+            <SpecialtyTile specialty={c.specialty} size={48} muted={closed} />
             <View className="flex-1">
               <Text className="font-headline text-title-lg text-light-on-surface">{c.treatment}</Text>
               <Text className="font-body text-body-sm text-light-on-surface-variant">{c.clinic_name ?? 'Clinic'}</Text>
             </View>
           </View>
-          <ConsultationStatusPill status={c.status} viewer="consultant" reaction={reaction} large />
+          <ConsultationStatusPill status={status} viewer="consultant" reaction={reaction} large />
         </View>
 
-        {filled ? (
+        {expired ? (
+          <Banner tone="neutral">
+            This request expired before {c.clinic_name ?? 'the clinic'} chose a specialist. Thanks for your interest —
+            more cases near you are on the way.
+          </Banner>
+        ) : filled ? (
           <Banner tone="neutral">
             Position filled. {c.clinic_name ?? 'The clinic'} went with another specialist for this case. Thanks for
             your interest — more cases near you are on the way.
@@ -160,13 +174,14 @@ function Details({
         ) : null}
 
         {/* Clinic address matters for on-site visits and once you've taken the case. */}
+        <ScheduleCard c={c} viewer="consultant" onChanged={onRefresh} onPropose={() => setSheet(true)} />
         <LogisticsCard c={c} showLocation={c.mode === 'onsite' || c.status === 'accepted'} />
         <CaseDescription text={c.description} />
-        {filled ? null : <AttachmentsSection c={c} />}
+        {closed ? null : <AttachmentsSection c={c} />}
         <FormError message={error} />
       </ScrollView>
 
-      {filled ? null : interested ? (
+      {closed ? null : interested ? (
         <Footer>
           <ActionButton label="Withdraw Interest" kind="withdraw" variant="outline" busy={busy} onPress={act} />
         </Footer>
@@ -182,9 +197,29 @@ function Details({
         </Footer>
       ) : c.status === 'accepted' && c.consultant_id ? (
         <Footer>
+          <Pressable
+            onPress={() => setSheet(true)}
+            disabled={busy != null}
+            accessibilityRole="button"
+            className="flex-1 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-md">
+            <Text className="font-label text-label-lg text-light-primary">Reschedule</Text>
+          </Pressable>
           <ActionButton label="Mark as Completed" kind="complete" variant="primary" busy={busy} onPress={act} />
         </Footer>
       ) : null}
+
+      <TimeSheet
+        visible={sheet}
+        title={c.schedule_confirmed_at ? 'Request Reschedule' : 'Propose Another Time'}
+        submitLabel="Send to Clinic"
+        withNote
+        onClose={() => setSheet(false)}
+        onSubmit={async ({ time, note }) => {
+          if (!supabase) return;
+          await requestReschedule(supabase, c.id, time, note);
+          onRefresh();
+        }}
+      />
     </>
   );
 }

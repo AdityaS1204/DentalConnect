@@ -43,10 +43,12 @@ export function DateTimeField({
   value,
   onChange,
   error,
+  label = 'Preferred Date & Time',
 }: {
   value: Date | undefined;
   onChange: (d: Date) => void;
   error?: string;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -58,7 +60,8 @@ export function DateTimeField({
   return (
     <View className="gap-gutter-xs">
       <Text className="font-label text-label-md text-light-on-surface">
-        Preferred Date &amp; Time<Text className="text-light-error"> *</Text>
+        {label}
+        <Text className="text-light-error"> *</Text>
       </Text>
       <Pressable
         onPress={() => {
@@ -81,7 +84,7 @@ export function DateTimeField({
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable className="flex-1 bg-black/40" onPress={() => setOpen(false)} />
         <View className="absolute bottom-0 left-0 right-0 max-h-[75%] gap-gutter-md rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg pb-8 pt-gutter-lg">
-          <Text className="text-center font-title text-title-md text-light-on-surface">Preferred date &amp; time</Text>
+          <Text className="text-center font-title text-title-md text-light-on-surface">{label}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-gutter-sm">
             {days.map((d) => {
               const on = activeDay?.getTime() === d.getTime();

@@ -35,6 +35,12 @@ const base: ConsultationView = {
   consultant_avatar: null,
   consultant_specialty: 'Endodontist',
   viewer_role: 'clinic',
+  expires_at: null,
+  scheduled_at: new Date(2026, 10, 24, 11, 0).toISOString(),
+  schedule_confirmed_at: null,
+  reschedule_proposed_at: null,
+  reschedule_proposed_by: null,
+  reschedule_note: null,
 };
 const mockRows: ConsultationView[] = [
   base,
@@ -79,6 +85,9 @@ jest.mock('@dc/shared', () => ({
   listRequestReactions: jest.fn(async () => mockReactions),
   assignConsultant: jest.fn(async () => {}),
   createConsultationRequest: jest.fn(async () => 'new-id'),
+  requestReschedule: jest.fn(async () => {}),
+  respondToReschedule: jest.fn(async () => {}),
+  republishRequest: jest.fn(async () => 'r-again'),
   getMyClinicProfile: jest.fn(async () => ({
     clinic_name: 'Advance Dental Clinic',
     address: 'FC Road',
@@ -97,6 +106,29 @@ const create = shared.createConsultationRequest as unknown as jest.Mock;
 const cancel = shared.cancelConsultation as unknown as jest.Mock;
 const assign = shared.assignConsultant as unknown as jest.Mock;
 const upload = caseImages.uploadCaseImages as unknown as jest.Mock;
+const reschedule = shared.requestReschedule as unknown as jest.Mock;
+const answerReschedule = shared.respondToReschedule as unknown as jest.Mock;
+const republish = shared.republishRequest as unknown as jest.Mock;
+
+/** Opens the date/time sheet and taps the first offered slot. */
+async function pickSlot(view: { getByLabelText: (l: string) => unknown; getAllByText: (t: string) => unknown[] }) {
+  await fireEvent.press(view.getByLabelText('Select date and time') as never);
+  const now = new Date();
+  const slot = slotOptions(dateOptions(now)[0]!, now)[0]!;
+  const target = await waitFor(() => view.getAllByText(formatTime(slot))[0]!);
+  await fireEvent.press(target as never);
+  return slot;
+}
+
+/** Shows `row` at /clinic-requests/<row.id> for one test. */
+async function withRow<T>(row: ConsultationView, fn: () => Promise<T>) {
+  mockRows.push(row);
+  try {
+    return await fn();
+  } finally {
+    mockRows.splice(mockRows.indexOf(row), 1);
+  }
+}
 
 const stub = (label: string) => {
   const Screen = () => <Text>{label}</Text>;
@@ -182,6 +214,9 @@ describe('New Consultation Request', () => {
     await fireEvent.press(addXrays);
     await waitFor(() => expect(view.getByText('1 of 10 added')).toBeTruthy());
     await fireEvent.press(view.getByRole('radio', { name: 'Online' }));
+    // Open requests choose how long they stay open (default 24 hours).
+    expect(view.getByRole('radio', { name: '24 hours' })).toHaveProp('accessibilityState', { selected: true });
+    await fireEvent.press(view.getByText('12 hours'));
 
     await fireEvent.press(view.getByText('Send Consultation Request'));
     expect(create).toHaveBeenCalled();
@@ -195,6 +230,7 @@ describe('New Consultation Request', () => {
       consultantId: null,
       photoKeys: [],
       xrayKeys: ['cases/cl/0.jpg'],
+      expiresInHours: 12,
     });
     expect(view.getPathname()).toBe('/clinic-requests/new-id');
   });
@@ -215,10 +251,17 @@ describe('New Consultation Request', () => {
       view.getByPlaceholderText('Describe chief complaint, tooth number, and clinical findings...'),
       'Pain in 36 with previous restoration.',
     );
+    // Direct requests don't expire.
+    expect(view.queryByText('Keep Request Open For')).toBeNull();
     await pickFirstSlot(view);
     await fireEvent.press(view.getByText('Send Consultation Request'));
     expect(create).toHaveBeenCalled();
-    expect(create.mock.calls[0]![1]).toMatchObject({ consultantId: 'sp1', mode: 'online', specialty: 'Endodontist' });
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      consultantId: 'sp1',
+      mode: 'online',
+      specialty: 'Endodontist',
+      expiresInHours: null,
+    });
   });
 
   it('shows the server error and stays on the form', async () => {
@@ -316,5 +359,69 @@ describe('Consultation Details (clinic)', () => {
     expect(view.queryByText('Cancel Request')).toBeNull();
     await fireEvent.press(view.getByText('Message'));
     expect(view.getByText('Messaging is coming in the next update.')).toBeTruthy();
+  });
+
+  it('accepted: waits for the specialist to confirm; Reschedule sends a new time and note', async () => {
+    const view = await mount('/clinic-requests/r2');
+    await waitFor(() => expect(view.getByText('Awaiting confirmation')).toBeTruthy());
+    expect(view.getByText('Waiting for Dr. Priya Nair to confirm this time.')).toBeTruthy();
+    // Only the specialist confirms.
+    expect(view.queryByText('Confirm Time')).toBeNull();
+
+    await fireEvent.press(view.getByText('Reschedule'));
+    await waitFor(() => expect(view.getByText('Request Reschedule')).toBeTruthy());
+    await fireEvent.press(view.getByText('Send Request'));
+    await waitFor(() => expect(view.getByText('Pick a new date and time')).toBeTruthy());
+    expect(reschedule).not.toHaveBeenCalled();
+
+    const slot = await pickSlot(view);
+    await fireEvent.changeText(view.getByPlaceholderText('e.g. Patient can only come after 4 PM'), 'Patient travelling');
+    await fireEvent.press(view.getByText('Send Request'));
+    await waitFor(() => expect(reschedule).toHaveBeenCalled());
+    expect(reschedule.mock.calls[0]!.slice(1)).toEqual(['r2', slot, 'Patient travelling']);
+  });
+
+  it('answers the specialist’s reschedule request', async () => {
+    const row: ConsultationView = {
+      ...mockRows[1]!,
+      id: 'r5',
+      schedule_confirmed_at: new Date().toISOString(),
+      reschedule_proposed_at: new Date(2026, 10, 27, 17, 0).toISOString(),
+      reschedule_proposed_by: 'consultant',
+      reschedule_note: 'In surgery that morning',
+    };
+    await withRow(row, async () => {
+      const view = await mount('/clinic-requests/r5');
+      await waitFor(() => expect(view.getByText('Reschedule requested')).toBeTruthy());
+      expect(view.getByText('Dr. Priya Nair asked to move it to')).toBeTruthy();
+      expect(view.getByText('27 Nov, 2026 at 5:00 PM')).toBeTruthy();
+      expect(view.getByText('“In surgery that morning”')).toBeTruthy();
+      await fireEvent.press(view.getByText('Accept New Time'));
+      await waitFor(() => expect(answerReschedule).toHaveBeenCalled());
+      expect(answerReschedule.mock.calls[0]!.slice(1)).toEqual(['r5', true]);
+    });
+  });
+
+  it('expired open request: says so and can be published again', async () => {
+    const row: ConsultationView = {
+      ...mockRows[2]!,
+      id: 'r4',
+      expires_at: new Date(Date.now() - 60_000).toISOString(),
+    };
+    await withRow(row, async () => {
+      const view = await mount('/clinic-requests/r4');
+      await waitFor(() => expect(view.getByText(/This request expired before you chose a specialist/)).toBeTruthy());
+      expect(view.getByText('Expired')).toBeTruthy();
+      expect(view.queryByText('Cancel Request')).toBeNull();
+
+      await fireEvent.press(view.getByText('Publish Again'));
+      await waitFor(() => expect(view.getByText('Keep Request Open For')).toBeTruthy());
+      const slot = await pickSlot(view);
+      await fireEvent.press(view.getByText('3 days'));
+      await fireEvent.press(view.getByText('Publish'));
+      await waitFor(() => expect(republish).toHaveBeenCalled());
+      expect(republish.mock.calls[0]!.slice(1)).toEqual(['r4', slot, 72]);
+      await waitFor(() => expect(view.getPathname()).toBe('/clinic-requests/r-again'));
+    });
   });
 });

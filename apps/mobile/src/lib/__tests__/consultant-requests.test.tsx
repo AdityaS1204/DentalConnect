@@ -3,11 +3,12 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import React from 'react';
 import { Text } from 'react-native';
-import type { ConsultationView, MyReaction } from '@dc/shared';
+import { formatTime, type ConsultationView, type MyReaction } from '@dc/shared';
 import * as shared from '@dc/shared';
 import ConsultantRequestsLayout from '@/app/(consultant)/consultant-requests/_layout';
 import RequestDetailsScreen from '@/app/(consultant)/consultant-requests/[id]';
 import ConsultationRequestsScreen from '@/app/(consultant)/consultant-requests/index';
+import { dateOptions, slotOptions } from '@/components/consultations';
 
 /** Stitch "Consultation Requests" + "Request Details" (specialist). */
 const today = new Date();
@@ -33,6 +34,12 @@ const base: ConsultationView = {
   consultant_avatar: null,
   consultant_specialty: 'Endodontist',
   viewer_role: 'consultant',
+  expires_at: null,
+  scheduled_at: new Date(2026, 10, 24, 11, 0).toISOString(),
+  schedule_confirmed_at: null,
+  reschedule_proposed_at: null,
+  reschedule_proposed_by: null,
+  reschedule_note: null,
 };
 const mockMine: ConsultationView[] = [
   base,
@@ -68,6 +75,9 @@ jest.mock('@dc/shared', () => ({
   getMyReaction: jest.fn(async (_c: unknown, id: string) => mockReactions.find((r) => r.id === id) ?? null),
   reactToRequest: jest.fn(async () => 'interested'),
   withdrawReaction: jest.fn(async () => {}),
+  confirmSchedule: jest.fn(async () => {}),
+  requestReschedule: jest.fn(async () => {}),
+  withdrawReschedule: jest.fn(async () => {}),
 }));
 
 const respond = shared.respondToConsultation as unknown as jest.Mock;
@@ -75,6 +85,9 @@ const complete = shared.completeConsultation as unknown as jest.Mock;
 const getOne = shared.getConsultation as unknown as jest.Mock;
 const react = shared.reactToRequest as unknown as jest.Mock;
 const withdraw = shared.withdrawReaction as unknown as jest.Mock;
+const confirm = shared.confirmSchedule as unknown as jest.Mock;
+const reschedule = shared.requestReschedule as unknown as jest.Mock;
+const withdrawProposal = shared.withdrawReschedule as unknown as jest.Mock;
 
 const stub = (label: string) => {
   const Screen = () => <Text>{label}</Text>;
@@ -209,5 +222,54 @@ describe('Request Details (specialist)', () => {
     expect(view.queryByText('Accept Case')).toBeNull();
     await fireEvent.press(view.getByText('Mark as Completed'));
     await waitFor(() => expect(complete).toHaveBeenCalledWith({}, 'a1'));
+  });
+
+  it('accepted case awaiting confirmation: Confirm Time, or propose another time', async () => {
+    const view = await mount('/consultant-requests/a1');
+    await waitFor(() => expect(view.getByText('Awaiting confirmation')).toBeTruthy());
+    expect(view.getByText(/This is the clinic’s preferred time/)).toBeTruthy();
+    await fireEvent.press(view.getByText('Confirm Time'));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith({}, 'a1'));
+
+    await fireEvent.press(view.getByText('Propose Another Time'));
+    await waitFor(() => expect(view.getByText('Send to Clinic')).toBeTruthy());
+    await fireEvent.press(view.getByLabelText('Select date and time'));
+    const now = new Date();
+    const slot = slotOptions(dateOptions(now)[0]!, now)[0]!;
+    await fireEvent.press(await waitFor(() => view.getAllByText(formatTime(slot))[0]!));
+    await fireEvent.press(view.getByText('Send to Clinic'));
+    await waitFor(() => expect(reschedule).toHaveBeenCalledWith({}, 'a1', slot, ''));
+  });
+
+  it('my own reschedule request waits for the clinic and can be withdrawn', async () => {
+    const row: ConsultationView = {
+      ...mockMine[1]!,
+      id: 'a2',
+      schedule_confirmed_at: new Date().toISOString(),
+      reschedule_proposed_at: new Date(2026, 10, 28, 10, 0).toISOString(),
+      reschedule_proposed_by: 'consultant',
+    };
+    mockMine.push(row);
+    try {
+      const view = await mount('/consultant-requests/a2');
+      await waitFor(() => expect(view.getByText('You asked to move it to')).toBeTruthy());
+      expect(view.getByText(/Waiting for Smile Dental Clinic to answer/)).toBeTruthy();
+      expect(view.queryByText('Accept New Time')).toBeNull();
+      await fireEvent.press(view.getByText('Withdraw Request'));
+      await waitFor(() => expect(withdrawProposal).toHaveBeenCalledWith({}, 'a2'));
+    } finally {
+      mockMine.pop();
+    }
+  });
+
+  it('interest on a request that expired reads as "Request expired", with no actions', async () => {
+    mockReactions = [
+      { ...mockOpen[0]!, id: 'x1', status: 'expired', reaction_status: 'expired', reacted_at: base.created_at },
+    ];
+    const view = await mount('/consultant-requests/x1');
+    await waitFor(() => expect(view.getByText(/This request expired before City Dental Care chose a specialist/)).toBeTruthy());
+    expect(view.getByText('Request expired')).toBeTruthy();
+    expect(view.queryByText('Withdraw Interest')).toBeNull();
+    expect(view.queryByText("I'm Interested")).toBeNull();
   });
 });

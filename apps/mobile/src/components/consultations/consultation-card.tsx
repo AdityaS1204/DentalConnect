@@ -1,5 +1,7 @@
 import {
   consultationStatusChip,
+  consultationTime,
+  effectiveStatus,
   formatRelativeDay,
   MODE_LABEL,
   reactionChip,
@@ -54,10 +56,10 @@ export function ConsultationStatusPill({
   /** My response to an open request; shown instead of the request status while it matters. */
   reaction?: ReactionStatus | null;
 }) {
+  // Interest on a request that has since expired reads as "Request expired".
+  const r = status === 'expired' && reaction === 'interested' ? 'expired' : reaction;
   const chip =
-    reaction && reaction !== 'selected' && reaction !== 'withdrawn'
-      ? reactionChip(reaction)
-      : consultationStatusChip(status, viewer);
+    r && r !== 'selected' && r !== 'withdrawn' ? reactionChip(r) : consultationStatusChip(status, viewer);
   const [bg, fg] = TONES[chip.tone].split(' ');
   return (
     <View
@@ -99,14 +101,15 @@ export function ConsultationCard({
   onPress: () => void;
   now?: Date;
 }) {
-  const done = item.status === 'completed' || item.status === 'cancelled' || item.status === 'declined';
+  const status = effectiveStatus(item, now);
+  const done = status === 'completed' || status === 'cancelled' || status === 'declined' || status === 'expired';
   const subtitle =
     viewer === 'clinic'
       ? (item.consultant_name ?? (item.is_open ? `Open request · ${item.specialty}` : item.specialty))
       : (item.clinic_name ?? 'Clinic');
   const meta =
     viewer === 'clinic'
-      ? `${formatRelativeDay(new Date(item.preferred_at), now)} · ${MODE_LABEL[item.mode]}`
+      ? `${formatRelativeDay(consultationTime(item), now)} · ${MODE_LABEL[item.mode]}`
       : `Received: ${formatRelativeDay(new Date(item.created_at), now)}`;
 
   return (
@@ -123,7 +126,7 @@ export function ConsultationCard({
               {item.treatment}
             </Text>
             <ConsultationStatusPill
-              status={item.status}
+              status={status}
               viewer={viewer}
               reaction={(item as Partial<MyReaction>).reaction_status}
             />

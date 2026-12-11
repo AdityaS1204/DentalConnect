@@ -1,4 +1,4 @@
-import { formatDateTime, MODE_DETAIL, type ConsultationView } from '@dc/shared';
+import { consultationTime, formatDateTime, MODE_DETAIL, openUntilLabel, type ConsultationView } from '@dc/shared';
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
 import { CloseCircleIcon } from '@solar-icons/react-native/linear/close-circle';
 import { HospitalIcon } from '@solar-icons/react-native/linear/hospital';
@@ -34,10 +34,12 @@ function LogisticsRow({
 
 /** Stitch "Appointment Logistics" / "Requested Schedule & Mode". */
 export function LogisticsCard({ c, showLocation }: { c: ConsultationView; showLocation?: boolean }) {
+  const until = openUntilLabel(c);
   return (
     <View className={`${CARD} gap-gutter-md`}>
       <LogisticsRow Icon={CalendarIcon} first>
-        <Text className="font-title text-title-sm text-light-on-surface">{formatDateTime(new Date(c.preferred_at))}</Text>
+        <Text className="font-title text-title-sm text-light-on-surface">{formatDateTime(consultationTime(c))}</Text>
+        {until ? <Text className="font-body text-body-sm text-light-on-surface-variant">{until}</Text> : null}
       </LogisticsRow>
       <LogisticsRow Icon={c.mode === 'online' ? VideocameraRecordIcon : HospitalIcon}>
         <Text className="font-body text-body-md text-light-on-surface">{MODE_DETAIL[c.mode]}</Text>

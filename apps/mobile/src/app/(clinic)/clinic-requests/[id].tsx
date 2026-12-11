@@ -1,4 +1,11 @@
-import { cancelConsultation, getConsultation, type ConsultationView } from '@dc/shared';
+import {
+  cancelConsultation,
+  effectiveStatus,
+  getConsultation,
+  republishRequest,
+  requestReschedule,
+  type ConsultationView,
+} from '@dc/shared';
 import { ChatRoundLineIcon } from '@solar-icons/react-native/linear/chat-round-line';
 import { RestartIcon } from '@solar-icons/react-native/linear/restart';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,7 +17,9 @@ import {
   ConsultationStatusPill,
   InterestedSpecialists,
   LogisticsCard,
+  ScheduleCard,
   SpecialtyTile,
+  TimeSheet,
   useLiveValue,
 } from '@/components/consultations';
 import { Avatar, ContextualHeader } from '@/components/profile';
@@ -52,6 +61,8 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'reschedule' | 'republish' | null>(null);
+  const status = effectiveStatus(c);
 
   const cancel = async () => {
     if (!supabase) return;
@@ -67,7 +78,7 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
     }
   };
 
-  const choosing = c.status === 'pending' && c.is_open && !c.consultant_id;
+  const choosing = status === 'pending' && c.is_open && !c.consultant_id;
 
   return (
     <>
@@ -92,7 +103,7 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
               </Text>
             </View>
           </View>
-          <ConsultationStatusPill status={c.status} viewer="clinic" large />
+          <ConsultationStatusPill status={status} viewer="clinic" large />
         </View>
 
         {choosing ? (
@@ -103,7 +114,17 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
           </View>
         ) : null}
 
+        {status === 'expired' ? (
+          <View className="rounded-lg bg-light-surface-container p-gutter-md">
+            <Text className="font-body text-body-sm text-light-on-surface-variant">
+              This request expired before you chose a specialist. Publish it again to reach specialists near you.
+            </Text>
+          </View>
+        ) : null}
+
         {choosing ? <InterestedSpecialists c={c} onAssigned={onRefresh} /> : null}
+
+        <ScheduleCard c={c} viewer="clinic" onChanged={onRefresh} onPropose={() => setSheet('reschedule')} />
 
         <LogisticsCard c={c} showLocation />
         <CaseDescription text={c.description} />
@@ -111,7 +132,17 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
         <FormError message={error} />
       </ScrollView>
 
-      {c.status === 'pending' ? (
+      {status === 'expired' && c.is_open ? (
+        <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
+          <Pressable
+            onPress={() => setSheet('republish')}
+            accessibilityRole="button"
+            className="flex-row items-center justify-center gap-gutter-xs rounded-full bg-light-primary px-gutter-md py-gutter-md">
+            <RestartIcon size={18} color="#FFFFFF" />
+            <Text className="font-label text-label-lg text-light-on-primary">Publish Again</Text>
+          </Pressable>
+        </View>
+      ) : status === 'pending' ? (
         <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
           <Pressable
             onPress={() => void cancel()}
@@ -139,7 +170,7 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
               <Text className="font-label text-label-lg text-light-primary">Message</Text>
             </Pressable>
             <Pressable
-              onPress={() => setNotice('Rescheduling is coming in the next update.')}
+              onPress={() => setSheet('reschedule')}
               accessibilityRole="button"
               className="flex-1 flex-row items-center justify-center gap-gutter-xs rounded-full bg-light-primary px-gutter-md py-gutter-md">
               <RestartIcon size={18} color="#FFFFFF" />
@@ -148,6 +179,31 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
           </View>
         </View>
       ) : null}
+
+      <TimeSheet
+        visible={sheet === 'reschedule'}
+        title="Request Reschedule"
+        submitLabel="Send Request"
+        withNote
+        onClose={() => setSheet(null)}
+        onSubmit={async ({ time, note }) => {
+          if (!supabase) return;
+          await requestReschedule(supabase, c.id, time, note);
+          onRefresh();
+        }}
+      />
+      <TimeSheet
+        visible={sheet === 'republish'}
+        title="Publish Again"
+        submitLabel="Publish"
+        withExpiry
+        onClose={() => setSheet(null)}
+        onSubmit={async ({ time, expiresInHours }) => {
+          if (!supabase) return;
+          const id = await republishRequest(supabase, c.id, time, expiresInHours);
+          router.replace({ pathname: '/clinic-requests/[id]', params: { id } });
+        }}
+      />
     </>
   );
 }
