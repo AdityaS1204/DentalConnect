@@ -10,6 +10,7 @@ import ConsultationDetailsScreen from '@/app/(clinic)/clinic-requests/[id]';
 import MyConsultationsScreen from '@/app/(clinic)/clinic-requests/index';
 import NewConsultationRoute from '@/app/(clinic)/clinic-requests/new';
 import { dateOptions, slotOptions } from '@/components/consultations';
+import { currentToastMessage } from '@/components/ui';
 import * as caseImages from '@/lib/case-images';
 
 /** Stitch "My Consultation Requests", "Consultation Request Form", "Consultation Details" (clinic). */
@@ -358,7 +359,7 @@ describe('Consultation Details (clinic)', () => {
     expect(view.getByText('FC Road', { exact: false })).toBeTruthy();
     expect(view.queryByText('Cancel Request')).toBeNull();
     await fireEvent.press(view.getByText('Message'));
-    expect(view.getByText('Messaging is coming in the next update.')).toBeTruthy();
+    expect(currentToastMessage()).toBe('Messaging is coming in the next update.');
   });
 
   it('accepted: waits for the specialist to confirm; Reschedule sends a new time and note', async () => {

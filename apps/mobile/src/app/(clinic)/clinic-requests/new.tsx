@@ -22,7 +22,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { CaseImagesField, DateTimeField, ExpiryField, type CaseImages } from '@/components/consultations';
 import { useAsyncValue } from '@/components/home';
 import { ContextualHeader, Avatar } from '@/components/profile';
-import { FormError, ScreenContainer, SelectField, TextField } from '@/components/ui';
+import { Button, FormError, ScreenContainer, SelectField, TextField } from '@/components/ui';
 import { uploadCaseImages } from '@/lib/case-images';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
@@ -232,18 +232,7 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
         {progress ? (
           <Text className="text-center font-body text-body-sm text-light-on-surface-variant">{progress}</Text>
         ) : null}
-        <Pressable
-          onPress={() => void onSubmit()}
-          disabled={sending}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: sending, busy: sending }}
-          className={`items-center justify-center rounded-full bg-light-primary px-gutter-xl py-gutter-md ${sending ? 'opacity-70' : ''}`}>
-          {sending ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text className="font-label text-label-lg text-light-on-primary">Send Consultation Request</Text>
-          )}
-        </Pressable>
+        <Button label="Send Consultation Request" size="md" loading={sending} onPress={() => void onSubmit()} />
       </View>
     </ScreenContainer>
   );

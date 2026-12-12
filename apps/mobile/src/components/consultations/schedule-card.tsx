@@ -9,8 +9,8 @@ import {
 } from '@dc/shared';
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { FormError } from '@/components/ui';
+import { Text, View } from 'react-native';
+import { Button, FormError } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 
@@ -48,16 +48,19 @@ export function ScheduleCard({
   const mine = c.reschedule_proposed_by === viewer;
   const [chipLabel, chipBg, chipFg] = CHIP[state];
 
-  const run = async (kind: Exclude<Busy, null>) => {
-    if (!supabase) return;
+  /** Resolves false when it failed, so the button can show it. */
+  const run = async (kind: Exclude<Busy, null>): Promise<boolean> => {
+    if (!supabase) return false;
     setBusy(kind);
     setError(null);
     try {
       if (kind === 'confirm') await confirmSchedule(supabase, c.id);
       else if (kind === 'withdraw') await withdrawReschedule(supabase, c.id);
       else await respondToReschedule(supabase, c.id, kind === 'accept');
+      return true;
     } catch (e) {
       setError(toErrorMessage(e, 'Could not update the schedule.'));
+      return false;
     } finally {
       setBusy(null);
       onChanged();
@@ -114,16 +117,16 @@ export function ScheduleCard({
       {state === 'awaiting_confirmation' && viewer === 'consultant' ? (
         <Row>
           <Btn label="Propose Another Time" variant="outline" onPress={onPropose} disabled={busy != null} />
-          <Btn label="Confirm Time" variant="primary" busy={busy === 'confirm'} disabled={busy != null} onPress={() => void run('confirm')} />
+          <Btn label="Confirm Time" variant="primary" disabled={busy != null && busy !== 'confirm'} onPress={() => run('confirm')} />
         </Row>
       ) : state === 'reschedule_requested' && !mine ? (
         <Row>
-          <Btn label="Decline" variant="danger" busy={busy === 'decline'} disabled={busy != null} onPress={() => void run('decline')} />
-          <Btn label="Accept New Time" variant="primary" busy={busy === 'accept'} disabled={busy != null} onPress={() => void run('accept')} />
+          <Btn label="Decline" variant="danger" disabled={busy != null && busy !== 'decline'} onPress={() => run('decline')} />
+          <Btn label="Accept New Time" variant="primary" disabled={busy != null && busy !== 'accept'} onPress={() => run('accept')} />
         </Row>
       ) : state === 'reschedule_requested' && mine ? (
         <Row>
-          <Btn label="Withdraw Request" variant="outline" busy={busy === 'withdraw'} disabled={busy != null} onPress={() => void run('withdraw')} />
+          <Btn label="Withdraw Request" variant="outline" disabled={busy != null && busy !== 'withdraw'} onPress={() => run('withdraw')} />
         </Row>
       ) : null}
     </View>
@@ -134,33 +137,6 @@ function Row({ children }: { children: React.ReactNode }) {
   return <View className="flex-row gap-gutter-md">{children}</View>;
 }
 
-const VARIANT = {
-  primary: ['bg-light-primary', 'text-light-on-primary', '#FFFFFF'],
-  danger: ['bg-light-error-container', 'text-light-on-error-container', '#93000A'],
-  outline: ['border border-light-outline-variant bg-light-surface-container-lowest', 'text-light-primary', '#006A3B'],
-} as const;
-
-function Btn({
-  label,
-  variant,
-  busy,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  variant: keyof typeof VARIANT;
-  busy?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const [bg, fg, spinner] = VARIANT[variant];
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      className={`flex-1 items-center justify-center rounded-full px-gutter-md py-gutter-sm ${bg}`}>
-      {busy ? <ActivityIndicator color={spinner} /> : <Text className={`font-label text-label-lg ${fg}`}>{label}</Text>}
-    </Pressable>
-  );
+function Btn(props: { label: string; variant: 'primary' | 'danger' | 'outline'; disabled?: boolean; onPress: () => unknown }) {
+  return <Button size="sm" className="flex-1" {...props} />;
 }

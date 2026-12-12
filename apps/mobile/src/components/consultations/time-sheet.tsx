@@ -1,8 +1,8 @@
 import { DEFAULT_EXPIRY_HOURS, rescheduleSchema } from '@dc/shared';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { Sheet } from '@/components/ui/sheet';
-import { FormError, TextField } from '@/components/ui';
+import { Button, FormError, TextField } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { DateTimeField } from './date-time-field';
 import { ExpiryField } from './expiry-field';
@@ -35,7 +35,6 @@ export function TimeSheet({
   const [hours, setHours] = useState<number>(DEFAULT_EXPIRY_HOURS);
   const [fieldError, setFieldError] = useState<{ time?: string; note?: string }>({});
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const close = () => {
     setTime(undefined);
@@ -46,23 +45,23 @@ export function TimeSheet({
     onClose();
   };
 
-  const submit = async () => {
+  /** Resolves false when the input is invalid or saving failed, so the button can show it. */
+  const submit = async (): Promise<boolean> => {
     const parsed = rescheduleSchema.safeParse({ newTime: time, note: withNote ? note : undefined });
     if (!parsed.success) {
       const f = parsed.error.flatten().fieldErrors;
       setFieldError({ time: f.newTime?.[0], note: f.note?.[0] });
-      return;
+      return false;
     }
     setFieldError({});
-    setBusy(true);
     setError(null);
     try {
       await onSubmit({ time: parsed.data.newTime, note: parsed.data.note ?? '', expiresInHours: hours });
       close();
+      return true;
     } catch (e) {
       setError(toErrorMessage(e, 'Could not save. Try again.'));
-    } finally {
-      setBusy(false);
+      return false;
     }
   };
 
@@ -84,26 +83,10 @@ export function TimeSheet({
         ) : null}
         <FormError message={error} />
         <View className="flex-row gap-gutter-md">
-          <Pressable
-            onPress={close}
-            accessibilityRole="button"
-            className="flex-1 items-center justify-center rounded-full border border-light-outline-variant px-gutter-md py-gutter-md">
-            <Text className="font-label text-label-lg text-light-primary">Cancel</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => void submit()}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: busy, busy }}
-            className="flex-1 items-center justify-center rounded-full bg-light-primary px-gutter-md py-gutter-md">
-            {busy ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text className="font-label text-label-lg text-light-on-primary">{submitLabel}</Text>
-            )}
-          </Pressable>
+          <Button label="Cancel" variant="outline" size="md" className="flex-1" onPress={close} />
+          <Button label={submitLabel} size="md" className="flex-1" onPress={submit} />
         </View>
-    </View>
+      </View>
     </Sheet>
   );
 }

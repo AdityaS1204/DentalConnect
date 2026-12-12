@@ -12,7 +12,7 @@ import {
 } from '@dc/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import {
   AttachmentsSection,
   CaseDescription,
@@ -24,7 +24,7 @@ import {
   useLiveValue,
 } from '@/components/consultations';
 import { ContextualHeader } from '@/components/profile';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { Button, FormError, ScreenContainer } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 
@@ -97,8 +97,9 @@ function Details({
   const closed = filled || expired;
   const directPending = !c.is_open && c.status === 'pending';
 
-  const act = async (kind: Action) => {
-    if (!supabase) return;
+  /** Resolves false when it failed, so the button can show it. */
+  const act = async (kind: Action): Promise<boolean> => {
+    if (!supabase) return false;
     setBusy(kind);
     setError(null);
     try {
@@ -113,7 +114,7 @@ function Details({
           // Hides this open request from my feed.
           await respondToConsultation(supabase, c.id, false);
           back();
-          return;
+          return true;
         case 'accept':
         case 'decline':
           await respondToConsultation(supabase, c.id, kind === 'accept');
@@ -123,9 +124,11 @@ function Details({
           break;
       }
       onRefresh();
+      return true;
     } catch (e) {
       setError(toErrorMessage(e, 'Could not update this request.'));
       onRefresh();
+      return false;
     } finally {
       setBusy(null);
     }
@@ -197,13 +200,14 @@ function Details({
         </Footer>
       ) : c.status === 'accepted' && c.consultant_id ? (
         <Footer>
-          <Pressable
-            onPress={() => setSheet(true)}
+          <Button
+            label="Reschedule"
+            variant="outline"
+            size="md"
+            className="flex-1"
             disabled={busy != null}
-            accessibilityRole="button"
-            className="flex-1 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-md">
-            <Text className="font-label text-label-lg text-light-primary">Reschedule</Text>
-          </Pressable>
+            onPress={() => setSheet(true)}
+          />
           <ActionButton label="Mark as Completed" kind="complete" variant="primary" busy={busy} onPress={act} />
         </Footer>
       ) : null}
@@ -247,12 +251,6 @@ function Footer({ children }: { children: React.ReactNode }) {
   );
 }
 
-const BUTTON = {
-  primary: ['bg-light-primary', 'text-light-on-primary', '#FFFFFF'],
-  danger: ['bg-light-error-container', 'text-light-on-error-container', '#93000A'],
-  outline: ['border border-light-outline-variant bg-light-surface-container-lowest', 'text-light-primary', '#006A3B'],
-} as const;
-
 function ActionButton({
   label,
   kind,
@@ -262,22 +260,18 @@ function ActionButton({
 }: {
   label: string;
   kind: Action;
-  variant: keyof typeof BUTTON;
+  variant: 'primary' | 'danger' | 'outline';
   busy: Action | null;
-  onPress: (kind: Action) => void;
+  onPress: (kind: Action) => Promise<boolean>;
 }) {
-  const [bg, fg, spinner] = BUTTON[variant];
   return (
-    <Pressable
+    <Button
+      label={label}
+      variant={variant}
+      size="md"
+      className="flex-1"
+      disabled={busy != null && busy !== kind}
       onPress={() => onPress(kind)}
-      disabled={busy != null}
-      accessibilityRole="button"
-      className={`flex-1 items-center justify-center rounded-full px-gutter-md py-gutter-md ${bg}`}>
-      {busy === kind ? (
-        <ActivityIndicator color={spinner} />
-      ) : (
-        <Text className={`font-label text-label-lg ${fg}`}>{label}</Text>
-      )}
-    </Pressable>
+    />
   );
 }

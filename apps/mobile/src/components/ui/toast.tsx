@@ -49,6 +49,11 @@ export function showToast(message: string, action?: { label: string; onPress: ()
   });
 }
 
+/** The message on screen right now, if any (for tests and debugging). */
+export function currentToastMessage(): string | null {
+  return current?.message ?? null;
+}
+
 export function hideToast() {
   setToast(null);
 }

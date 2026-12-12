@@ -14,7 +14,7 @@ import { ActivityIndicator, Pressable, ScrollView, Share, Text, View } from 'rea
 import { useAsyncValue } from '@/components/home';
 import { ModeChips, NearbyNowBadge, offersOnSite, useSavedToggle } from '@/components/discovery';
 import { Avatar } from '@/components/profile';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { Button, FormError, ScreenContainer } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
 /** Stitch "Consultant Profile" (clinic view of a verified specialist). */
@@ -167,12 +167,12 @@ function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProf
             {saved ? <StarBold size={18} color="#006A3B" /> : <StarIcon size={18} color="#006A3B" />}
             <Text className="font-label text-label-lg text-light-primary">{saved ? 'Saved' : 'Save'}</Text>
           </Pressable>
-          <Pressable
+          <Button
+            label="Request Consultation"
+            size="md"
+            className="flex-1"
             onPress={() => router.push({ pathname: '/clinic-requests/new', params: { consultantId: c.id } })}
-            accessibilityRole="button"
-            className="flex-1 items-center justify-center rounded-full bg-light-primary px-gutter-xl py-gutter-md">
-            <Text className="font-label text-label-lg text-light-on-primary">Request Consultation</Text>
-          </Pressable>
+          />
         </View>
       </View>
     </ScreenContainer>

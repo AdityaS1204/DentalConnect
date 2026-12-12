@@ -10,7 +10,7 @@ import { ChatRoundLineIcon } from '@solar-icons/react-native/linear/chat-round-l
 import { RestartIcon } from '@solar-icons/react-native/linear/restart';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import {
   AttachmentsSection,
   CaseDescription,
@@ -23,7 +23,7 @@ import {
   useLiveValue,
 } from '@/components/consultations';
 import { Avatar, ContextualHeader } from '@/components/profile';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { Button, FormError, ScreenContainer, showToast } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 
@@ -58,23 +58,21 @@ export default function ConsultationDetailsScreen() {
 }
 
 function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing: boolean; onRefresh: () => void }) {
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'reschedule' | 'republish' | null>(null);
   const status = effectiveStatus(c);
 
-  const cancel = async () => {
-    if (!supabase) return;
-    setBusy(true);
+  /** Resolves false when it failed, so the button can show it. */
+  const cancel = async (): Promise<boolean> => {
+    if (!supabase) return false;
     setError(null);
     try {
       await cancelConsultation(supabase, c.id);
       onRefresh();
+      return true;
     } catch (e) {
       setError(toErrorMessage(e, 'Could not cancel this request.'));
-    } finally {
-      setBusy(false);
+      return false;
     }
   };
 
@@ -134,48 +132,35 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
 
       {status === 'expired' && c.is_open ? (
         <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-          <Pressable
+          <Button
+            label="Publish Again"
+            size="md"
+            icon={<RestartIcon size={18} color="#FFFFFF" />}
             onPress={() => setSheet('republish')}
-            accessibilityRole="button"
-            className="flex-row items-center justify-center gap-gutter-xs rounded-full bg-light-primary px-gutter-md py-gutter-md">
-            <RestartIcon size={18} color="#FFFFFF" />
-            <Text className="font-label text-label-lg text-light-on-primary">Publish Again</Text>
-          </Pressable>
+          />
         </View>
       ) : status === 'pending' ? (
         <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-          <Pressable
-            onPress={() => void cancel()}
-            disabled={busy}
-            accessibilityRole="button"
-            className="items-center justify-center rounded-full bg-light-error-container px-gutter-md py-gutter-md">
-            {busy ? (
-              <ActivityIndicator color="#93000A" />
-            ) : (
-              <Text className="font-label text-label-lg text-light-on-error-container">Cancel Request</Text>
-            )}
-          </Pressable>
+          <Button label="Cancel Request" variant="danger" size="md" onPress={cancel} />
         </View>
       ) : c.status === 'accepted' ? (
-        <View className="gap-gutter-xs border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-          {notice ? (
-            <Text className="text-center font-body text-body-sm text-light-on-surface-variant">{notice}</Text>
-          ) : null}
+        <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
           <View className="flex-row gap-gutter-md">
-            <Pressable
-              onPress={() => setNotice('Messaging is coming in the next update.')}
-              accessibilityRole="button"
-              className="flex-1 flex-row items-center justify-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-md">
-              <ChatRoundLineIcon size={18} color="#006A3B" />
-              <Text className="font-label text-label-lg text-light-primary">Message</Text>
-            </Pressable>
-            <Pressable
+            <Button
+              label="Message"
+              variant="outline"
+              size="md"
+              className="flex-1"
+              icon={<ChatRoundLineIcon size={18} color="#006A3B" />}
+              onPress={() => showToast('Messaging is coming in the next update.')}
+            />
+            <Button
+              label="Reschedule"
+              size="md"
+              className="flex-1"
+              icon={<RestartIcon size={18} color="#FFFFFF" />}
               onPress={() => setSheet('reschedule')}
-              accessibilityRole="button"
-              className="flex-1 flex-row items-center justify-center gap-gutter-xs rounded-full bg-light-primary px-gutter-md py-gutter-md">
-              <RestartIcon size={18} color="#FFFFFF" />
-              <Text className="font-label text-label-lg text-light-on-primary">Reschedule</Text>
-            </Pressable>
+            />
           </View>
         </View>
       ) : null}

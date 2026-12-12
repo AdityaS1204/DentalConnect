@@ -2,10 +2,10 @@ import { assignConsultant, listRequestReactions, type ConsultationView, type Req
 import { VerifiedCheckIcon } from '@solar-icons/react-native/bold/verified-check';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { consultantMeta, ModeChips } from '@/components/discovery';
 import { Avatar } from '@/components/profile';
-import { FormError } from '@/components/ui';
+import { Button, FormError } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 import { useLiveValue } from './use-live-value';
@@ -25,17 +25,20 @@ export function InterestedSpecialists({ c, onAssigned }: { c: ConsultationView; 
   const [actionError, setActionError] = useState<string | null>(null);
   const rows = (value ?? []).filter((r) => r.reaction_status === 'interested');
 
-  const select = async (consultantId: string) => {
-    if (!supabase) return;
+  /** Resolves false when it failed, so the button can show it. */
+  const select = async (consultantId: string): Promise<boolean> => {
+    if (!supabase) return false;
     setBusy(true);
     setActionError(null);
     try {
       await assignConsultant(supabase, c.id, consultantId);
       setConfirming(null);
       onAssigned();
+      return true;
     } catch (e) {
       setActionError(toErrorMessage(e, 'Could not select this specialist.'));
       void reload();
+      return false;
     } finally {
       setBusy(false);
     }
@@ -87,44 +90,41 @@ export function InterestedSpecialists({ c, onAssigned }: { c: ConsultationView; 
                   Give this case to {r.full_name}? The other specialists will be told the position is filled.
                 </Text>
                 <View className="flex-row gap-gutter-md">
-                  <Pressable
+                  <Button
+                    label="Not yet"
+                    variant="ghost"
+                    size="sm"
+                    className="flex-1"
+                    disabled={busy}
                     onPress={() => setConfirming(null)}
-                    disabled={busy}
-                    accessibilityRole="button"
-                    className="flex-1 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest py-gutter-xs">
-                    <Text className="font-label text-label-lg text-light-on-surface">Not yet</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => void select(r.id)}
-                    disabled={busy}
-                    accessibilityRole="button"
+                  />
+                  <Button
+                    label="Confirm"
+                    size="sm"
+                    className="flex-1"
                     accessibilityLabel={`Confirm ${r.full_name}`}
-                    className="flex-1 items-center justify-center rounded-full bg-light-primary py-gutter-xs">
-                    {busy ? (
-                      <ActivityIndicator color="#FFFFFF" />
-                    ) : (
-                      <Text className="font-label text-label-lg text-light-on-primary">Confirm</Text>
-                    )}
-                  </Pressable>
+                    onPress={() => select(r.id)}
+                  />
                 </View>
               </View>
             ) : (
               <View className="flex-row gap-gutter-md">
-                <Pressable
-                  onPress={() => router.push({ pathname: '/clinic-search/[id]', params: { id: r.id } })}
-                  accessibilityRole="button"
+                <Button
+                  label="View Profile"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
                   accessibilityLabel={`View ${r.full_name}'s profile`}
-                  className="flex-1 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest py-gutter-xs">
-                  <Text className="font-label text-label-lg text-light-primary">View Profile</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setConfirming(r.id)}
+                  onPress={() => router.push({ pathname: '/clinic-search/[id]', params: { id: r.id } })}
+                />
+                <Button
+                  label="Select"
+                  size="sm"
+                  className="flex-1"
                   disabled={busy}
-                  accessibilityRole="button"
                   accessibilityLabel={`Select ${r.full_name}`}
-                  className="flex-1 items-center justify-center rounded-full bg-light-primary py-gutter-xs">
-                  <Text className="font-label text-label-lg text-light-on-primary">Select</Text>
-                </Pressable>
+                  onPress={() => setConfirming(r.id)}
+                />
               </View>
             )}
           </View>
