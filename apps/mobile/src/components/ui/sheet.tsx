@@ -71,6 +71,15 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
     ty.set(withTiming(0, { duration: Duration.sheetOpen, easing: Ease.out }));
   }, [dismissing, height, reduceMotion, ty]);
 
+  // Unmount once closed. Guarded: a late call must not hide a sheet that was reopened.
+  const visibleRef = useRef(visible);
+  useEffect(() => {
+    visibleRef.current = visible;
+  });
+  const finishClose = useCallback(() => {
+    if (!visibleRef.current) setMounted(false);
+  }, []);
+
   useEffect(() => {
     if (visible) {
       animateIn();
@@ -78,20 +87,21 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
     }
     shown.current = false;
     // A swipe already started the exit from the finger's speed: don't restart it.
-    if (dismissing.get() === 1) return;
-    const target = height.get() || OFFSCREEN;
-    if (reduceMotion) {
-      ty.set(target);
-      return;
+    if (dismissing.get() !== 1) {
+      const target = height.get() || OFFSCREEN;
+      ty.set(
+        reduceMotion
+          ? target
+          : withTiming(target, { duration: Duration.sheetClose, easing: Ease.exit }, (finished) => {
+              'worklet';
+              if (finished) scheduleOnRN(finishClose);
+            }),
+      );
     }
-    // Unmount when the slide has really finished (not on a JS timer, which can fire
-    // early while the screen re-renders); a reopen interrupts it and keeps it mounted.
-    ty.set(
-      withTiming(target, { duration: Duration.sheetClose, easing: Ease.exit }, (finished) => {
-        if (finished) scheduleOnRN(setMounted, false);
-      }),
-    );
-  }, [visible, animateIn, dismissing, height, reduceMotion, ty]);
+    // Safety net: never leave an invisible sheet (and its backdrop) over the screen.
+    const t = setTimeout(finishClose, reduceMotion ? 0 : Duration.sheetClose + 250);
+    return () => clearTimeout(t);
+  }, [visible, animateIn, dismissing, finishClose, height, reduceMotion, ty]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     height.set(e.nativeEvent.layout.height);
@@ -116,7 +126,8 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
         dismissing.set(1);
         ty.set(
           withTiming(h, { duration, easing: Ease.out }, (finished) => {
-            if (finished) scheduleOnRN(setMounted, false);
+            'worklet';
+            if (finished) scheduleOnRN(finishClose);
           }),
         );
         scheduleOnRN(onClose);

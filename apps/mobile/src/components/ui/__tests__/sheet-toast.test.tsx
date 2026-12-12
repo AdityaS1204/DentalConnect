@@ -35,6 +35,16 @@ describe('Sheet', () => {
     await waitFor(() => expect(view.queryByText('Sheet body')).toBeNull());
   });
 
+  it('opens again after being closed (no invisible sheet left behind)', async () => {
+    const view = await render(<Harness />);
+    for (let i = 0; i < 2; i++) {
+      await fireEvent.press(view.getByText('Open'));
+      expect(view.getByText('Sheet body')).toBeTruthy();
+      await fireEvent.press(view.getByLabelText('Close'));
+      await waitFor(() => expect(view.queryByText('Sheet body')).toBeNull());
+    }
+  });
+
   it('OptionSheet picks a value and closes', async () => {
     const onSelect = jest.fn();
     const onClose = jest.fn();
