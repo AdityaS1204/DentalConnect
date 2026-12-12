@@ -48,17 +48,20 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
   const [prevVisible, setPrevVisible] = useState(visible);
   if (visible !== prevVisible) {
     setPrevVisible(visible);
-    if (visible) setMounted(true);
+    // Under reduced motion there is no exit to wait for.
+    if (visible || reduceMotion) setMounted(visible);
   }
   const height = useSharedValue(0);
   const ty = useSharedValue(OFFSCREEN);
-  const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 1 while a swipe-down is already carrying the sheet off screen.
+  const dismissing = useSharedValue(0);
   const shown = useRef(false);
 
   const animateIn = useCallback(() => {
     const h = height.get();
     if (shown.current || h === 0) return;
     shown.current = true;
+    dismissing.set(0);
     if (reduceMotion) {
       ty.set(0);
       return;
@@ -66,26 +69,29 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
     // Start just below the sheet's own edge so the entry feels the same for any height.
     if (ty.get() > h) ty.set(h);
     ty.set(withTiming(0, { duration: Duration.sheetOpen, easing: Ease.out }));
-  }, [height, reduceMotion, ty]);
+  }, [dismissing, height, reduceMotion, ty]);
 
   useEffect(() => {
-    if (unmountTimer.current) clearTimeout(unmountTimer.current);
     if (visible) {
       animateIn();
       return;
     }
     shown.current = false;
+    // A swipe already started the exit from the finger's speed: don't restart it.
+    if (dismissing.get() === 1) return;
     const target = height.get() || OFFSCREEN;
-    ty.set(reduceMotion ? target : withTiming(target, { duration: Duration.sheetClose, easing: Ease.in }));
-    unmountTimer.current = setTimeout(() => setMounted(false), reduceMotion ? 0 : Duration.sheetClose + 20);
-  }, [visible, animateIn, height, reduceMotion, ty]);
-
-  useEffect(
-    () => () => {
-      if (unmountTimer.current) clearTimeout(unmountTimer.current);
-    },
-    [],
-  );
+    if (reduceMotion) {
+      ty.set(target);
+      return;
+    }
+    // Unmount when the slide has really finished (not on a JS timer, which can fire
+    // early while the screen re-renders); a reopen interrupts it and keeps it mounted.
+    ty.set(
+      withTiming(target, { duration: Duration.sheetClose, easing: Ease.exit }, (finished) => {
+        if (finished) scheduleOnRN(setMounted, false);
+      }),
+    );
+  }, [visible, animateIn, dismissing, height, reduceMotion, ty]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     height.set(e.nativeEvent.layout.height);
@@ -103,7 +109,16 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
       'worklet';
       const h = height.get();
       if (e.translationY > h * CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY) {
-        ty.set(withTiming(h, { duration: Duration.sheetClose, easing: Ease.out }));
+        // Carry on from the release: decelerate over the distance left, quicker for a flick.
+        const left = Math.max(h - ty.get(), 0);
+        const speed = Math.max(e.velocityY, 600); // pt/s
+        const duration = Math.min(Math.max((left / speed) * 1000 * 1.6, 120), Duration.sheetClose);
+        dismissing.set(1);
+        ty.set(
+          withTiming(h, { duration, easing: Ease.out }, (finished) => {
+            if (finished) scheduleOnRN(setMounted, false);
+          }),
+        );
         scheduleOnRN(onClose);
       } else {
         ty.set(withSpring(0, Spring.settle));

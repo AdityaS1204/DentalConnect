@@ -8,7 +8,7 @@ export const Duration = {
   press: 120,
   fadeIn: 160,
   sheetOpen: 280,
-  sheetClose: 160,
+  sheetClose: 200,
   toastIn: 220,
   toastOut: 140,
   morph: 200,
@@ -19,6 +19,8 @@ export const Ease = {
   out: Easing.bezier(0.16, 1, 0.3, 1),
   /** Things leaving. */
   in: Easing.bezier(0.7, 0, 0.84, 0),
+  /** Large surfaces leaving (sheets): a gentler accelerate, so the last frames don't jump. */
+  exit: Easing.bezier(0.4, 0, 1, 1),
   /** Things moving from one spot on screen to another. */
   inOut: Easing.bezier(0.65, 0, 0.35, 1),
 } as const;
