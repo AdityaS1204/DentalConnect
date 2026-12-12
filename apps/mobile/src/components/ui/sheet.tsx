@@ -48,20 +48,22 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
   const [prevVisible, setPrevVisible] = useState(visible);
   if (visible !== prevVisible) {
     setPrevVisible(visible);
-    // Under reduced motion there is no exit to wait for.
-    if (visible || reduceMotion) setMounted(visible);
+    if (visible) setMounted(true);
   }
   const height = useSharedValue(0);
   const ty = useSharedValue(OFFSCREEN);
-  // 1 while a swipe-down is already carrying the sheet off screen.
-  const dismissing = useSharedValue(0);
+  const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shown = useRef(false);
+  // Set just before a swipe-down asks to close: its exit is already running.
+  const swiped = useRef(false);
+  const markSwiped = useCallback(() => {
+    swiped.current = true;
+  }, []);
 
   const animateIn = useCallback(() => {
     const h = height.get();
     if (shown.current || h === 0) return;
     shown.current = true;
-    dismissing.set(0);
     if (reduceMotion) {
       ty.set(0);
       return;
@@ -69,39 +71,30 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
     // Start just below the sheet's own edge so the entry feels the same for any height.
     if (ty.get() > h) ty.set(h);
     ty.set(withTiming(0, { duration: Duration.sheetOpen, easing: Ease.out }));
-  }, [dismissing, height, reduceMotion, ty]);
-
-  // Unmount once closed. Guarded: a late call must not hide a sheet that was reopened.
-  const visibleRef = useRef(visible);
-  useEffect(() => {
-    visibleRef.current = visible;
-  });
-  const finishClose = useCallback(() => {
-    if (!visibleRef.current) setMounted(false);
-  }, []);
+  }, [height, reduceMotion, ty]);
 
   useEffect(() => {
+    if (unmountTimer.current) clearTimeout(unmountTimer.current);
     if (visible) {
       animateIn();
       return;
     }
     shown.current = false;
-    // A swipe already started the exit from the finger's speed: don't restart it.
-    if (dismissing.get() !== 1) {
+    // Don't restart the exit a swipe already started (that restart was the close jitter).
+    if (!swiped.current) {
       const target = height.get() || OFFSCREEN;
-      ty.set(
-        reduceMotion
-          ? target
-          : withTiming(target, { duration: Duration.sheetClose, easing: Ease.exit }, (finished) => {
-              'worklet';
-              if (finished) scheduleOnRN(finishClose);
-            }),
-      );
+      ty.set(reduceMotion ? target : withTiming(target, { duration: Duration.sheetClose, easing: Ease.exit }));
     }
-    // Safety net: never leave an invisible sheet (and its backdrop) over the screen.
-    const t = setTimeout(finishClose, reduceMotion ? 0 : Duration.sheetClose + 250);
-    return () => clearTimeout(t);
-  }, [visible, animateIn, dismissing, finishClose, height, reduceMotion, ty]);
+    swiped.current = false;
+    unmountTimer.current = setTimeout(() => setMounted(false), reduceMotion ? 0 : Duration.sheetClose + 40);
+  }, [visible, animateIn, height, reduceMotion, ty]);
+
+  useEffect(
+    () => () => {
+      if (unmountTimer.current) clearTimeout(unmountTimer.current);
+    },
+    [],
+  );
 
   const onLayout = (e: LayoutChangeEvent) => {
     height.set(e.nativeEvent.layout.height);
@@ -119,17 +112,9 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
       'worklet';
       const h = height.get();
       if (e.translationY > h * CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY) {
-        // Carry on from the release: decelerate over the distance left, quicker for a flick.
-        const left = Math.max(h - ty.get(), 0);
-        const speed = Math.max(e.velocityY, 600); // pt/s
-        const duration = Math.min(Math.max((left / speed) * 1000 * 1.6, 120), Duration.sheetClose);
-        dismissing.set(1);
-        ty.set(
-          withTiming(h, { duration, easing: Ease.out }, (finished) => {
-            'worklet';
-            if (finished) scheduleOnRN(finishClose);
-          }),
-        );
+        // Carry on from the release, decelerating; scheduled before onClose so it lands first.
+        ty.set(withTiming(h, { duration: Duration.sheetClose, easing: Ease.out }));
+        scheduleOnRN(markSwiped);
         scheduleOnRN(onClose);
       } else {
         ty.set(withSpring(0, Spring.settle));
