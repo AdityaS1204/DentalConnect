@@ -39,7 +39,7 @@ export default function ConsultationDetailsScreen() {
   );
 
   return (
-    <ScreenContainer edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top']}>
       <ContextualHeader title="Consultation Details" onBack={back} backLabel="Back to My Consultations" />
       {isLoading ? (
         <View className="flex-1 items-center justify-center">

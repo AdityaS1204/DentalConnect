@@ -127,7 +127,7 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
   });
 
   return (
-    <ScreenContainer edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top']}>
       <ContextualHeader title="New Consultation Request" onBack={() => router.back()} backLabel="Back" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
         <ScrollView

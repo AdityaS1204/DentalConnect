@@ -89,7 +89,7 @@ function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProf
     });
 
   return (
-    <ScreenContainer edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top']}>
       <HeaderBar onBack={() => router.back()}>
         <RoundButton label="Share specialist profile" onPress={share}>
           <ShareIcon size={22} color="#181D19" />

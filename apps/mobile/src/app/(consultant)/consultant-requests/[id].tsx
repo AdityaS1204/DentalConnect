@@ -61,7 +61,7 @@ export default function RequestDetailsScreen() {
   });
 
   return (
-    <ScreenContainer edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top']}>
       <ContextualHeader title="Request Details" onBack={back} backLabel="Back to Consultation Requests" />
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
