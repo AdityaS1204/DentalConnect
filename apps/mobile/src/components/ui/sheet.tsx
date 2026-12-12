@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -9,6 +9,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Duration, Ease, Spring } from '@/lib/motion';
 
@@ -17,6 +18,8 @@ const OFFSCREEN = 2000;
 const CLOSE_DISTANCE = 0.25;
 const CLOSE_VELOCITY = 400;
 const SCRIM_OPACITY = 0.4;
+/** Breathing room below the last row, on top of the system navigation bar. */
+const BOTTOM_GAP = 16;
 
 export interface SheetProps {
   visible: boolean;
@@ -38,6 +41,8 @@ export interface SheetProps {
  */
 export function Sheet({ visible, onClose, title, keyboardAware, children, className, testID }: SheetProps) {
   const reduceMotion = useReducedMotion();
+  // Android draws edge to edge: the navigation bar sits over the bottom of the sheet.
+  const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   // Stays mounted after `visible` turns false until the exit animation has run.
   const [mounted, setMounted] = useState(visible);
   const [prevVisible, setPrevVisible] = useState(visible);
@@ -117,8 +122,8 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
     <Animated.View
       testID={testID}
       onLayout={onLayout}
-      style={sheetStyle}
-      className={`rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg pb-8 ${className ?? ''}`}>
+      style={[{ paddingBottom: bottomInset + BOTTOM_GAP }, sheetStyle]}
+      className={`rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg ${className ?? ''}`}>
       <GestureDetector gesture={pan}>
         <View className="items-center gap-gutter-md pb-gutter-md pt-gutter-sm" accessibilityHint="Swipe down to close">
           <View className="h-1 w-9 rounded-full bg-light-outline-variant" />
@@ -132,7 +137,13 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
   );
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <Animated.View
           pointerEvents="none"
