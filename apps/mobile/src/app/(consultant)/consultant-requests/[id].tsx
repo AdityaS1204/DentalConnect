@@ -24,8 +24,17 @@ import {
   useLiveValue,
 } from '@/components/consultations';
 import { ContextualHeader } from '@/components/profile';
-import { Button, FormError, ScreenContainer } from '@/components/ui';
+import {
+  Button,
+  ConfirmSheet,
+  flushPendingUndo,
+  FormError,
+  runWithUndo,
+  ScreenContainer,
+  showToast,
+} from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
+import { hideRequest, unhideRequest } from '@/lib/hidden-requests';
 import { supabase } from '@/lib/supabase';
 
 const back = () => (router.canGoBack() ? router.back() : router.navigate('/consultant-requests'));
@@ -88,9 +97,12 @@ function Details({
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [confirm, setConfirm] = useState<'decline' | 'complete' | null>(null);
+  // Withdrawn on screen while the undo window is open (the server hears later).
+  const [withdrawn, setWithdrawn] = useState(false);
   const status = effectiveStatus(c);
   const openPending = c.is_open && status === 'pending' && !c.consultant_id;
-  const interested = openPending && reaction === 'interested';
+  const interested = openPending && reaction === 'interested' && !withdrawn;
   const filled = reaction === 'filled';
   // Expired before the clinic chose anyone (my interest, if any, lapsed with it).
   const expired = status === 'expired' || reaction === 'expired';
@@ -98,23 +110,18 @@ function Details({
   const directPending = !c.is_open && c.status === 'pending';
 
   /** Resolves false when it failed, so the button can show it. */
-  const act = async (kind: Action): Promise<boolean> => {
+  const act = async (kind: 'interested' | 'accept' | 'decline' | 'complete'): Promise<boolean> => {
     if (!supabase) return false;
     setBusy(kind);
     setError(null);
     try {
+      // A withdrawal still in its undo window reaches the server first.
+      await flushPendingUndo();
       switch (kind) {
         case 'interested':
           await reactToRequest(supabase, c.id);
+          setWithdrawn(false);
           break;
-        case 'withdraw':
-          await withdrawReaction(supabase, c.id);
-          break;
-        case 'not-interested':
-          // Hides this open request from my feed.
-          await respondToConsultation(supabase, c.id, false);
-          back();
-          return true;
         case 'accept':
         case 'decline':
           await respondToConsultation(supabase, c.id, kind === 'accept');
@@ -132,6 +139,50 @@ function Details({
     } finally {
       setBusy(null);
     }
+  };
+
+  const press = (kind: Action): unknown => {
+    // Final for the other side too: ask first.
+    if (kind === 'decline' || kind === 'complete') {
+      setError(null);
+      setConfirm(kind);
+      return;
+    }
+    const client = supabase;
+    if (!client) return;
+    // Reversible: act now, offer Undo, tell the server when the window closes.
+    if (kind === 'withdraw') {
+      setWithdrawn(true);
+      runWithUndo({
+        message: 'Interest withdrawn',
+        commit: async () => {
+          await withdrawReaction(client, c.id);
+          onRefresh();
+        },
+        onUndo: () => setWithdrawn(false),
+        onError: (e) => {
+          setWithdrawn(false);
+          showToast(toErrorMessage(e, 'Could not withdraw your interest.'));
+          onRefresh();
+        },
+      });
+      return;
+    }
+    if (kind === 'not-interested') {
+      hideRequest(c.id);
+      runWithUndo({
+        message: 'Request hidden',
+        commit: () => respondToConsultation(client, c.id, false),
+        onUndo: () => unhideRequest(c.id),
+        onError: (e) => {
+          unhideRequest(c.id);
+          showToast(toErrorMessage(e, 'Could not hide this request.'));
+        },
+      });
+      back();
+      return;
+    }
+    return act(kind);
   };
 
   return (
@@ -186,17 +237,17 @@ function Details({
 
       {closed ? null : interested ? (
         <Footer>
-          <ActionButton label="Withdraw Interest" kind="withdraw" variant="outline" busy={busy} onPress={act} />
+          <ActionButton label="Withdraw Interest" kind="withdraw" variant="outline" busy={busy} onPress={press} />
         </Footer>
       ) : openPending ? (
         <Footer>
-          <ActionButton label="Not Interested" kind="not-interested" variant="danger" busy={busy} onPress={act} />
-          <ActionButton label="I'm Interested" kind="interested" variant="primary" busy={busy} onPress={act} />
+          <ActionButton label="Not Interested" kind="not-interested" variant="danger" busy={busy} onPress={press} />
+          <ActionButton label="I'm Interested" kind="interested" variant="primary" busy={busy} onPress={press} />
         </Footer>
       ) : directPending ? (
         <Footer>
-          <ActionButton label="Decline" kind="decline" variant="danger" busy={busy} onPress={act} />
-          <ActionButton label="Accept Case" kind="accept" variant="primary" busy={busy} onPress={act} />
+          <ActionButton label="Decline" kind="decline" variant="danger" busy={busy} onPress={press} />
+          <ActionButton label="Accept Case" kind="accept" variant="primary" busy={busy} onPress={press} />
         </Footer>
       ) : c.status === 'accepted' && c.consultant_id ? (
         <Footer>
@@ -208,10 +259,31 @@ function Details({
             disabled={busy != null}
             onPress={() => setSheet(true)}
           />
-          <ActionButton label="Mark as Completed" kind="complete" variant="primary" busy={busy} onPress={act} />
+          <ActionButton label="Mark as Completed" kind="complete" variant="primary" busy={busy} onPress={press} />
         </Footer>
       ) : null}
 
+      <ConfirmSheet
+        visible={confirm === 'decline'}
+        title="Decline this case?"
+        message={`${c.clinic_name ?? 'The clinic'} will be told you can’t take it. You can’t undo this.`}
+        confirmLabel="Decline Case"
+        dismissLabel="Keep Case"
+        error={error}
+        onConfirm={() => act('decline')}
+        onClose={() => setConfirm(null)}
+      />
+      <ConfirmSheet
+        visible={confirm === 'complete'}
+        title="Mark as completed?"
+        message={`This closes the case for you and ${c.clinic_name ?? 'the clinic'}. You can’t undo this.`}
+        confirmLabel="Mark Completed"
+        dismissLabel="Not Yet"
+        tone="primary"
+        error={error}
+        onConfirm={() => act('complete')}
+        onClose={() => setConfirm(null)}
+      />
       <TimeSheet
         visible={sheet}
         title={c.schedule_confirmed_at ? 'Request Reschedule' : 'Propose Another Time'}
@@ -262,7 +334,7 @@ function ActionButton({
   kind: Action;
   variant: 'primary' | 'danger' | 'outline';
   busy: Action | null;
-  onPress: (kind: Action) => Promise<boolean>;
+  onPress: (kind: Action) => unknown;
 }) {
   return (
     <Button

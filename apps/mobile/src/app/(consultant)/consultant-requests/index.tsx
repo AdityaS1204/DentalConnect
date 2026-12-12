@@ -11,6 +11,7 @@ import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-n
 import { ConsultationCard, StatusTabs, useLiveValue } from '@/components/consultations';
 import { ContextualHeader } from '@/components/profile';
 import { FormError, ScreenContainer } from '@/components/ui';
+import { useHiddenRequests } from '@/lib/hidden-requests';
 import { supabase } from '@/lib/supabase';
 
 /** Safety-net refresh; realtime pings drive normal updates. */
@@ -44,8 +45,9 @@ export default function ConsultationRequestsScreen() {
     },
     { pollMs: FEED_POLL_MS, realtime: true, errorMessage: 'Could not load requests.' },
   );
+  const hidden = useHiddenRequests();
   const mine = value?.mine ?? [];
-  const open = value?.open ?? [];
+  const open = (value?.open ?? []).filter((c) => !hidden.has(c.id));
   const reactions = value?.reactions ?? [];
   const newCount = filterConsultantRequests(mine, open, 'new', reactions).length;
   const interestedCount = reactions.filter((r) => r.reaction_status === 'interested').length;

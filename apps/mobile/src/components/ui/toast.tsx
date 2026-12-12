@@ -62,17 +62,23 @@ export function hideToast() {
 // commits the previous one straight away.
 let pending: {
   id: number;
-  commit: () => void;
+  commit: () => Promise<void>;
   timer: ReturnType<typeof setTimeout>;
 } | null = null;
 
-function flushPending() {
-  if (!pending) return;
+/**
+ * Commit the action waiting out its undo window now. Await it before starting
+ * related work, so the server sees the two in the order the user did them.
+ */
+export function flushPendingUndo(): Promise<void> {
+  if (!pending) return Promise.resolve();
   const p = pending;
   pending = null;
   clearTimeout(p.timer);
-  p.commit();
+  return p.commit();
 }
+
+const flushPending = () => void flushPendingUndo();
 
 /**
  * Act now in the UI, commit later: shows "<message> · Undo" and only runs `commit`
@@ -92,9 +98,10 @@ export function runWithUndo({
 }) {
   flushPending();
   const id = nextId;
-  const run = () => {
-    commit().catch((e) => onError?.(e));
-  };
+  const run = () => commit().then(
+    () => {},
+    (e) => onError?.(e),
+  );
   pending = {
     id,
     commit: run,

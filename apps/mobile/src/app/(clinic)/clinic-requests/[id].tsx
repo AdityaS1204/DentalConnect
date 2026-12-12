@@ -23,7 +23,7 @@ import {
   useLiveValue,
 } from '@/components/consultations';
 import { Avatar, ContextualHeader } from '@/components/profile';
-import { Button, FormError, ScreenContainer, showToast } from '@/components/ui';
+import { Button, ConfirmSheet, FormError, ScreenContainer, showToast } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 
@@ -59,7 +59,7 @@ export default function ConsultationDetailsScreen() {
 
 function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing: boolean; onRefresh: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'reschedule' | 'republish' | null>(null);
+  const [sheet, setSheet] = useState<'reschedule' | 'republish' | 'cancel' | null>(null);
   const status = effectiveStatus(c);
 
   /** Resolves false when it failed, so the button can show it. */
@@ -141,7 +141,15 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
         </View>
       ) : status === 'pending' ? (
         <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
-          <Button label="Cancel Request" variant="danger" size="md" onPress={cancel} />
+          <Button
+            label="Cancel Request"
+            variant="danger"
+            size="md"
+            onPress={() => {
+              setError(null);
+              setSheet('cancel');
+            }}
+          />
         </View>
       ) : c.status === 'accepted' ? (
         <View className="border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-page-margin py-gutter-md">
@@ -165,6 +173,20 @@ function Details({ c, refreshing, onRefresh }: { c: ConsultationView; refreshing
         </View>
       ) : null}
 
+      <ConfirmSheet
+        visible={sheet === 'cancel'}
+        title="Cancel this request?"
+        message={
+          c.consultant_name
+            ? `${c.consultant_name} will be told it’s cancelled. You can’t undo this.`
+            : 'Specialists will no longer see it, and anyone interested will be told. You can’t undo this.'
+        }
+        confirmLabel="Cancel This Request"
+        dismissLabel="Keep Request"
+        error={error}
+        onConfirm={cancel}
+        onClose={() => setSheet(null)}
+      />
       <TimeSheet
         visible={sheet === 'reschedule'}
         title="Request Reschedule"

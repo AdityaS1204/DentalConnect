@@ -15,4 +15,5 @@ export {
 } from './use-current-location-button';
 export { Sheet, type SheetProps } from './sheet';
 export { OptionSheet, type OptionSheetProps } from './option-sheet';
-export { ToastHost, showToast, hideToast, currentToastMessage, runWithUndo, toastTiming } from './toast';
+export { ToastHost, showToast, hideToast, currentToastMessage, runWithUndo, flushPendingUndo, toastTiming } from './toast';
+export { ConfirmSheet, type ConfirmSheetProps } from './confirm-sheet';

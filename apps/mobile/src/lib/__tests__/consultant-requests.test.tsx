@@ -9,6 +9,8 @@ import ConsultantRequestsLayout from '@/app/(consultant)/consultant-requests/_la
 import RequestDetailsScreen from '@/app/(consultant)/consultant-requests/[id]';
 import ConsultationRequestsScreen from '@/app/(consultant)/consultant-requests/index';
 import { dateOptions, slotOptions } from '@/components/consultations';
+import { currentToastMessage, hideToast, toastTiming } from '@/components/ui';
+import { unhideRequest } from '@/lib/hidden-requests';
 
 /** Stitch "Consultation Requests" + "Request Details" (specialist). */
 const today = new Date();
@@ -112,6 +114,9 @@ beforeEach(() => {
   react.mockClear();
   withdraw.mockClear();
   mockReactions = [];
+  toastTiming.durationMs = 5000;
+  hideToast();
+  unhideRequest('o1');
 });
 
 describe('Consultation Requests (specialist)', () => {
@@ -168,10 +173,15 @@ describe('Request Details (specialist)', () => {
     await waitFor(() => expect(react).toHaveBeenCalledWith({}, 'o1'));
   });
 
-  it('Not Interested hides the open request', async () => {
+  it('Not Interested hides the open request at once and tells the server after the undo window', async () => {
+    toastTiming.durationMs = 50;
     const view = await mount('/consultant-requests/o1');
     await waitFor(() => expect(view.getByText('Not Interested')).toBeTruthy());
     await fireEvent.press(view.getByText('Not Interested'));
+    expect(currentToastMessage()).toBe('Request hidden');
+    expect(respond).not.toHaveBeenCalled();
+    await waitFor(() => expect(view.getPathname()).toBe('/consultant-requests'));
+    expect(view.queryByText('Flap Surgery')).toBeNull();
     await waitFor(() => expect(respond).toHaveBeenCalledWith({}, 'o1', false));
   });
 
@@ -181,7 +191,12 @@ describe('Request Details (specialist)', () => {
     await waitFor(() => expect(view.getByText(/Interest sent\. City Dental Care is reviewing/)).toBeTruthy());
     expect(view.getByText('Interest sent')).toBeTruthy(); // status pill
     expect(view.queryByText("I'm Interested")).toBeNull();
+    toastTiming.durationMs = 50;
     await fireEvent.press(view.getByText('Withdraw Interest'));
+    // Shown as withdrawn straight away; the server hears once Undo has passed.
+    expect(currentToastMessage()).toBe('Interest withdrawn');
+    expect(view.getByText("I'm Interested")).toBeTruthy();
+    expect(withdraw).not.toHaveBeenCalled();
     await waitFor(() => expect(withdraw).toHaveBeenCalledWith({}, 'o1'));
   });
 
@@ -203,6 +218,9 @@ describe('Request Details (specialist)', () => {
     expect(view.queryByText(/first specialist to accept/)).toBeNull();
 
     await fireEvent.press(view.getByText('Decline'));
+    expect(view.getByText('Decline this case?')).toBeTruthy();
+    expect(respond).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByText('Decline Case'));
     await waitFor(() => expect(respond).toHaveBeenCalledWith({}, 'd1', false));
   });
 
@@ -221,6 +239,8 @@ describe('Request Details (specialist)', () => {
     expect(view.getAllByText('Smile Dental Clinic')).toHaveLength(2); // header + location
     expect(view.queryByText('Accept Case')).toBeNull();
     await fireEvent.press(view.getByText('Mark as Completed'));
+    expect(view.getByText('Mark as completed?')).toBeTruthy();
+    await fireEvent.press(view.getByText('Mark Completed'));
     await waitFor(() => expect(complete).toHaveBeenCalledWith({}, 'a1'));
   });
 

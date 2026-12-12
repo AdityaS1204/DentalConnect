@@ -290,8 +290,16 @@ describe('Consultation Details (clinic)', () => {
     expect(view.getByText('Case Description')).toBeTruthy();
     expect(view.getByText('Pain in 36 with previous restoration.')).toBeTruthy();
 
+    // Cancelling cannot be undone: it asks first, and "Keep Request" backs out.
     await fireEvent.press(view.getByText('Cancel Request'));
-    expect(cancel).toHaveBeenCalledWith({}, 'r1');
+    expect(view.getByText('Cancel this request?')).toBeTruthy();
+    await fireEvent.press(view.getByText('Keep Request'));
+    await waitFor(() => expect(view.queryByText('Cancel this request?')).toBeNull());
+    expect(cancel).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByText('Cancel Request'));
+    await fireEvent.press(view.getByText('Cancel This Request'));
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith({}, 'r1'));
   });
 
   it('open request with no interest yet explains specialists have been told', async () => {
