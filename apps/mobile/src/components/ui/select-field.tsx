@@ -1,6 +1,7 @@
 import { AltArrowDownIcon } from '@solar-icons/react-native/linear/alt-arrow-down';
 import React, { useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { OptionSheet } from './option-sheet';
 
 export interface SelectFieldProps {
   label: string;
@@ -14,7 +15,7 @@ export interface SelectFieldProps {
   getOptionLabel?: (value: string) => string;
 }
 
-/** Labelled dropdown backed by a bottom-sheet modal (Material 3, light). */
+/** Labelled dropdown backed by a bottom sheet (Material 3, light). */
 export function SelectField({
   label,
   value,
@@ -49,37 +50,15 @@ export function SelectField({
 
       {error ? <Text className="font-body text-body-sm text-light-error">{error}</Text> : null}
 
-      <Modal
+      <OptionSheet
         visible={open}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setOpen(false)}>
-        <Pressable className="flex-1 bg-black/40" onPress={() => setOpen(false)} />
-        <View className="absolute bottom-0 left-0 right-0 max-h-[70%] rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg pb-8 pt-gutter-lg">
-          <Text className="mb-gutter-md text-center font-title text-title-md text-light-on-surface">
-            {label}
-          </Text>
-          <FlatList
-            data={options as string[]}
-            keyExtractor={(item) => item}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  onValueChange(item);
-                  setOpen(false);
-                }}
-                className="rounded-md px-gutter-lg py-gutter-md active:bg-light-surface-container-low">
-                <Text
-                  className={`font-body text-body-md ${
-                    item === value ? 'font-label text-light-primary' : 'text-light-on-surface'
-                  }`}>
-                  {display(item)}
-                </Text>
-              </Pressable>
-            )}
-          />
-        </View>
-      </Modal>
+        title={label}
+        options={options}
+        value={value}
+        getOptionLabel={getOptionLabel}
+        onSelect={onValueChange}
+        onClose={() => setOpen(false)}
+      />
     </View>
   );
 }

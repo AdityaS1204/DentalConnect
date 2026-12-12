@@ -15,3 +15,9 @@ jest.mock('expo-notifications', () => ({
   useLastNotificationResponse: jest.fn(() => undefined),
   clearLastNotificationResponse: jest.fn(),
 }));
+
+// Reanimated / Worklets have no native runtime under Jest: use the local mocks
+// (jest.config maps the `/mock` paths). Gesture Handler ships its own setup.
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+require('react-native-gesture-handler/jestSetup');

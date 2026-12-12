@@ -1,6 +1,7 @@
 import { AltArrowDownIcon } from '@solar-icons/react-native/linear/alt-arrow-down';
 import React, { useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text } from 'react-native';
+import { OptionSheet } from '@/components/ui/option-sheet';
 
 export interface FilterChipProps {
   label: string;
@@ -27,7 +28,6 @@ export function FilterChip({
   onPress,
 }: FilterChipProps) {
   const [open, setOpen] = useState(false);
-  const display = (o: string) => (getOptionLabel ? getOptionLabel(o) : o);
   const fg = active ? '#FFFFFF' : '#181D19';
 
   return (
@@ -47,34 +47,15 @@ export function FilterChip({
       </Pressable>
 
       {options ? (
-        <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-          <Pressable className="flex-1 bg-black/40" onPress={() => setOpen(false)} />
-          <View className="absolute bottom-0 left-0 right-0 max-h-[70%] rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg pb-8 pt-gutter-lg">
-            <Text className="mb-gutter-md text-center font-title text-title-md text-light-on-surface">
-              {sheetTitle ?? label}
-            </Text>
-            <FlatList
-              data={options as string[]}
-              keyExtractor={(item) => item}
-              renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => {
-                    onSelect?.(item);
-                    setOpen(false);
-                  }}
-                  accessibilityRole="button"
-                  className="rounded-md px-gutter-lg py-gutter-md active:bg-light-surface-container-low">
-                  <Text
-                    className={`font-body text-body-md ${
-                      item === value ? 'font-label text-light-primary' : 'text-light-on-surface'
-                    }`}>
-                    {display(item)}
-                  </Text>
-                </Pressable>
-              )}
-            />
-          </View>
-        </Modal>
+        <OptionSheet
+          visible={open}
+          title={sheetTitle ?? label}
+          options={options}
+          value={value}
+          getOptionLabel={getOptionLabel}
+          onSelect={(v) => onSelect?.(v)}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </>
   );

@@ -12,6 +12,8 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ToastHost } from '@/components/ui';
 import { Brand } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/lib/auth-context';
 import { configureNotifications, usePushRegistration } from '@/lib/notifications';
@@ -105,12 +107,15 @@ export default function RootLayout() {
   });
 
   return (
-    <SessionProvider>
-      <ThemeProvider value={DefaultTheme}>
-        <StatusBar style="dark" />
-        <SplashScreenController fontsLoaded={fontsLoaded} />
-        <RootNavigator />
-      </ThemeProvider>
-    </SessionProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SessionProvider>
+        <ThemeProvider value={DefaultTheme}>
+          <StatusBar style="dark" />
+          <SplashScreenController fontsLoaded={fontsLoaded} />
+          <RootNavigator />
+          <ToastHost />
+        </ThemeProvider>
+      </SessionProvider>
+    </GestureHandlerRootView>
   );
 }

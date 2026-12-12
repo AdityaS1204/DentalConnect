@@ -1,7 +1,9 @@
 import { formatDateTime, formatTime } from '@dc/shared';
 import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Sheet } from '@/components/ui/sheet';
+import { selectHaptic } from '@/lib/haptics';
 
 const DAYS_AHEAD = 14;
 const FIRST_HOUR = 8;
@@ -81,17 +83,18 @@ export function DateTimeField({
       </Pressable>
       {error ? <Text className="font-body text-body-sm text-light-error">{error}</Text> : null}
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable className="flex-1 bg-black/40" onPress={() => setOpen(false)} />
-        <View className="absolute bottom-0 left-0 right-0 max-h-[75%] gap-gutter-md rounded-t-xl border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg pb-8 pt-gutter-lg">
-          <Text className="text-center font-title text-title-md text-light-on-surface">{label}</Text>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={label} className="max-h-[75%]">
+        <View className="shrink gap-gutter-md">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-gutter-sm">
             {days.map((d) => {
               const on = activeDay?.getTime() === d.getTime();
               return (
                 <Pressable
                   key={d.getTime()}
-                  onPress={() => setDay(d)}
+                  onPress={() => {
+                    selectHaptic();
+                    setDay(d);
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   className={`rounded-full px-gutter-lg py-gutter-sm ${on ? 'bg-light-primary' : 'bg-light-surface-container-low'}`}>
@@ -109,6 +112,7 @@ export function DateTimeField({
                 <Pressable
                   key={t.getTime()}
                   onPress={() => {
+                    selectHaptic();
                     onChange(t);
                     setOpen(false);
                   }}
@@ -124,7 +128,7 @@ export function DateTimeField({
             })}
           </ScrollView>
         </View>
-      </Modal>
+      </Sheet>
     </View>
   );
 }
