@@ -7,10 +7,10 @@ import {
 } from '@dc/shared';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { ConsultationCard, StatusTabs, useLiveValue } from '@/components/consultations';
 import { ContextualHeader } from '@/components/profile';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { FormError, ScreenContainer, SkeletonList } from '@/components/ui';
 import { useHiddenRequests } from '@/lib/hidden-requests';
 import { supabase } from '@/lib/supabase';
 
@@ -88,7 +88,7 @@ export default function ConsultationRequestsScreen() {
         )}
         ListEmptyComponent={
           isLoading ? (
-            <ActivityIndicator color="#006A3B" className="pt-section" />
+            <SkeletonList variant="card" />
           ) : (
             <View className="items-center gap-gutter-sm rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest p-section">
               <Text className="font-title text-title-md text-light-on-surface">{EMPTY[tab].title}</Text>

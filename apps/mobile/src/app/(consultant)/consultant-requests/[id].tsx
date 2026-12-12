@@ -12,7 +12,7 @@ import {
 } from '@dc/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import {
   AttachmentsSection,
   CaseDescription,
@@ -27,6 +27,7 @@ import { ContextualHeader } from '@/components/profile';
 import {
   Button,
   ConfirmSheet,
+  DelayedSpinner,
   flushPendingUndo,
   FormError,
   runWithUndo,
@@ -64,7 +65,7 @@ export default function RequestDetailsScreen() {
       <ContextualHeader title="Request Details" onBack={back} backLabel="Back to Consultation Requests" />
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#006A3B" />
+          <DelayedSpinner />
         </View>
       ) : !value ? (
         <View className="flex-1 items-center justify-center gap-gutter-xs px-page-margin">

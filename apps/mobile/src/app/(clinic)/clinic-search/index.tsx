@@ -8,11 +8,11 @@ import {
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAsyncValue } from '@/components/home';
 import { ConsultantCard, FilterChip } from '@/components/discovery';
 import { ContextualHeader } from '@/components/profile';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { FormError, ScreenContainer, SkeletonList } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 
@@ -124,8 +124,8 @@ function FindConsultantScreen({ initialSpecialty }: { initialSpecialty: string |
       </View>
 
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#006A3B" />
+        <View className="flex-1 px-page-margin pt-gutter-lg">
+          <SkeletonList variant="person" />
         </View>
       ) : (
         <FlatList

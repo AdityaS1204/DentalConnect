@@ -3,9 +3,9 @@ import { AddIcon } from '@solar-icons/react-native/linear/add';
 import { ArrowLeftIcon } from '@solar-icons/react-native/linear/arrow-left';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { ConsultationCard, StatusTabs, useLiveValue } from '@/components/consultations';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { FormError, ScreenContainer, SkeletonList } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
 const TABS = [
@@ -71,7 +71,7 @@ export default function MyConsultationsScreen() {
         )}
         ListEmptyComponent={
           isLoading ? (
-            <ActivityIndicator color="#006A3B" className="pt-section" />
+            <SkeletonList variant="card" />
           ) : (
             <View className="items-center gap-gutter-sm rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest p-section">
               <Text className="font-title text-title-md text-light-on-surface">

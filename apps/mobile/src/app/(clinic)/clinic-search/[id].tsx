@@ -10,11 +10,11 @@ import { ShareIcon } from '@solar-icons/react-native/linear/share';
 import { StarIcon } from '@solar-icons/react-native/linear/star';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useAsyncValue } from '@/components/home';
 import { ModeChips, NearbyNowBadge, offersOnSite, useSavedToggle } from '@/components/discovery';
 import { Avatar } from '@/components/profile';
-import { Button, FormError, ScreenContainer } from '@/components/ui';
+import { Button, DelayedSpinner, FormError, ScreenContainer } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
 /** Stitch "Consultant Profile" (clinic view of a verified specialist). */
@@ -28,7 +28,7 @@ export default function ConsultantPublicProfileRoute() {
     return (
       <ScreenContainer edges={['top']}>
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#006A3B" />
+          <DelayedSpinner />
         </View>
       </ScreenContainer>
     );

@@ -10,7 +10,7 @@ import { ChatRoundLineIcon } from '@solar-icons/react-native/linear/chat-round-l
 import { RestartIcon } from '@solar-icons/react-native/linear/restart';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import {
   AttachmentsSection,
   CaseDescription,
@@ -23,7 +23,7 @@ import {
   useLiveValue,
 } from '@/components/consultations';
 import { Avatar, ContextualHeader } from '@/components/profile';
-import { Button, ConfirmSheet, FormError, ScreenContainer, showToast } from '@/components/ui';
+import { Button, ConfirmSheet, DelayedSpinner, FormError, ScreenContainer, showToast } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
 
@@ -43,7 +43,7 @@ export default function ConsultationDetailsScreen() {
       <ContextualHeader title="Consultation Details" onBack={back} backLabel="Back to My Consultations" />
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#006A3B" />
+          <DelayedSpinner />
         </View>
       ) : !value ? (
         <View className="flex-1 items-center justify-center gap-gutter-xs px-page-margin">

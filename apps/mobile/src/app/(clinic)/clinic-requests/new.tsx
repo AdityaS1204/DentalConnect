@@ -18,11 +18,11 @@ import { VideocameraRecordIcon } from '@solar-icons/react-native/linear/videocam
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { CaseImagesField, DateTimeField, ExpiryField, type CaseImages } from '@/components/consultations';
 import { useAsyncValue } from '@/components/home';
 import { ContextualHeader, Avatar } from '@/components/profile';
-import { Button, FormError, ScreenContainer, SelectField, TextField } from '@/components/ui';
+import { Button, DelayedSpinner, FormError, ScreenContainer, SelectField, TextField } from '@/components/ui';
 import { uploadCaseImages } from '@/lib/case-images';
 import { toErrorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase';
@@ -55,7 +55,7 @@ export default function NewConsultationRoute() {
       <ScreenContainer edges={['top']}>
         <ContextualHeader title="New Consultation Request" onBack={() => router.back()} />
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#006A3B" />
+          <DelayedSpinner />
         </View>
       </ScreenContainer>
     );

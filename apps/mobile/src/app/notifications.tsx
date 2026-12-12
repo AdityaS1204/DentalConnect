@@ -10,7 +10,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
 import { NotificationRow } from '@/components/notifications';
 import { ContextualHeader } from '@/components/profile';
-import { FormError, ScreenContainer } from '@/components/ui';
+import { FormError, ScreenContainer, SkeletonList } from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { notificationHref, setAppBadge } from '@/lib/notifications';
 import { useRealtimeRefresh } from '@/lib/realtime';
@@ -85,8 +85,8 @@ export default function NotificationsScreen() {
     <ScreenContainer edges={['top', 'bottom']}>
       <ContextualHeader title="Notifications" onBack={back} />
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#006A3B" />
+        <View className="flex-1">
+          <SkeletonList variant="row" count={4} />
         </View>
       ) : (
         <FlatList
