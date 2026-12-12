@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminNav } from "@/components/admin-nav";
 import { Icon } from "@/components/icons";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { createClient } from "@/lib/supabase/server";
 import { signOutAction } from "./actions";
 
@@ -73,25 +74,30 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <AdminNav pending={pending} />
         </div>
 
-        <div className="flex items-center gap-2 border-t border-outline-variant/40 px-2 pt-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-on-primary">
-            {initials}
+        <div className="flex flex-col gap-3">
+          <div className="px-2">
+            <ThemeToggle />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm leading-5 font-semibold text-on-surface">Admin Console</span>
-            <span className="truncate text-xs leading-4 text-on-surface-variant" title={user.email}>
-              {user.email}
-            </span>
+          <div className="flex items-center gap-2 border-t border-outline-variant/40 px-2 pt-3">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-on-primary">
+              {initials}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm leading-5 font-semibold text-on-surface">Admin Console</span>
+              <span className="truncate text-xs leading-4 text-on-surface-variant" title={user.email}>
+                {user.email}
+              </span>
+            </div>
+            <form action={signOutAction}>
+              <button
+                aria-label="Sign out"
+                title="Sign out"
+                className="flex size-8 items-center justify-center rounded-full text-lg text-on-surface-variant hover:bg-surface-low"
+              >
+                <Icon name="logout" />
+              </button>
+            </form>
           </div>
-          <form action={signOutAction}>
-            <button
-              aria-label="Sign out"
-              title="Sign out"
-              className="flex size-8 items-center justify-center rounded-full text-lg text-on-surface-variant hover:bg-surface-low"
-            >
-              <Icon name="logout" />
-            </button>
-          </form>
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col gap-6 p-6">{children}</main>

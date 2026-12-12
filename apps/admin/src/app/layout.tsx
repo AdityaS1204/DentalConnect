@@ -25,9 +25,19 @@ export const metadata: Metadata = {
   description: "Verification review panel for Dental Connect.",
 };
 
+// Runs before paint so the saved (or system) theme is applied without a flash.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("dc-admin-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${outfit.variable} ${instrument.variable} ${mono.variable} antialiased`}>
+    <html
+      lang="en"
+      className={`${outfit.variable} ${instrument.variable} ${mono.variable} antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

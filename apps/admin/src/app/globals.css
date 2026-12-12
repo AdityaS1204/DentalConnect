@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` follows the data-theme attribute set on <html> by the theme toggle. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* Material 3 "light" tokens, mirrored from apps/mobile/tailwind.config.js so the
    admin panel matches the Dental Connect design system. */
 @theme {
@@ -39,6 +42,43 @@
   --font-display: var(--font-outfit), ui-sans-serif, sans-serif;
   --font-body: var(--font-instrument), ui-sans-serif, sans-serif;
   --font-mono: var(--font-spline-mono), ui-monospace, monospace;
+}
+
+/* Dark theme: same token names, so every token-based utility switches. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #8cd7a0;
+  --color-on-primary: #00391d;
+  --color-primary-container: #268451;
+  --color-primary-soft: #11452a;
+  --color-on-primary-soft: #a9f2bf;
+
+  --color-surface: #0e130f;
+  --color-surface-lowest: #161b17;
+  --color-surface-low: #1c211d;
+  --color-surface-container: #232824;
+  --color-surface-container-high: #2c312d;
+  --color-on-surface: #dfe4dd;
+  --color-on-surface-variant: #becabe;
+  --color-outline: #89948a;
+  --color-outline-variant: #3f4941;
+
+  --color-error: #ffb4ab;
+  --color-error-container: #5c1712;
+  --color-on-error-container: #ffdad6;
+
+  --color-success: #86efac;
+  --color-success-container: #123d24;
+  --color-on-success-container: #bbf7d0;
+
+  --color-warning: #fcd34d;
+  --color-warning-container: #4a2c0b;
+  --color-on-warning-container: #fde68a;
+}
+
+:root {
+  color-scheme: light;
 }
 
 html,
