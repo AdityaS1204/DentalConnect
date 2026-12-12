@@ -54,6 +54,10 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
   const ty = useSharedValue(OFFSCREEN);
   const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shown = useRef(false);
+  const visibleRef = useRef(visible);
+  useEffect(() => {
+    visibleRef.current = visible;
+  });
   // Set just before a swipe-down asks to close: its exit is already running.
   const swiped = useRef(false);
   const markSwiped = useCallback(() => {
@@ -86,7 +90,13 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
       ty.set(reduceMotion ? target : withTiming(target, { duration: Duration.sheetClose, easing: Ease.exit }));
     }
     swiped.current = false;
-    unmountTimer.current = setTimeout(() => setMounted(false), reduceMotion ? 0 : Duration.sheetClose + 40);
+    unmountTimer.current = setTimeout(
+      () => {
+        // A late timer must never unmount a sheet that was opened again meanwhile.
+        if (!visibleRef.current) setMounted(false);
+      },
+      reduceMotion ? 0 : Duration.sheetClose + 40,
+    );
   }, [visible, animateIn, height, reduceMotion, ty]);
 
   useEffect(
@@ -127,7 +137,9 @@ export function Sheet({ visible, onClose, title, keyboardAware, children, classN
     opacity: interpolate(ty.get(), [0, Math.max(height.get(), 1)], [SCRIM_OPACITY, 0], 'clamp'),
   }));
 
-  if (!mounted) return null;
+  // Always shown while `visible`; `mounted` only keeps it up while it slides out.
+  // (Gating on `mounted` alone could leave an open sheet stuck invisible.)
+  if (!visible && !mounted) return null;
 
   const body = (
     <Animated.View
