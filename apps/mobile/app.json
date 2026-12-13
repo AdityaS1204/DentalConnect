@@ -63,6 +63,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "3cbba57d-9281-4fe8-9d3c-db0217b60260"
+      }
+    },
+    "owner": "dental-connect"
   }
 }
