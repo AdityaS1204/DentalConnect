@@ -3,6 +3,9 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { HoursSheet } from '../hours-sheet';
 
+// The UI barrel reaches the Supabase client (expo-sqlite storage); keep it out of tests.
+jest.mock('@/lib/supabase', () => ({ supabase: null, isSupabaseConfigured: false }));
+
 const monEvening = {
   id: 'mon',
   consultant_id: 's1',
