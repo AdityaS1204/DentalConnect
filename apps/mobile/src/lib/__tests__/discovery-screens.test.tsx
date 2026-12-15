@@ -41,8 +41,14 @@ const mockRows = [
 ];
 
 jest.mock('@/lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: true }));
+let mockAvailability: { hours: { weekday: number; start_minute: number; end_minute: number }[]; time_off: string[] } = {
+  hours: [],
+  time_off: [],
+};
+
 jest.mock('@dc/shared', () => ({
   ...(jest.requireActual('@dc/shared') as object),
+  getConsultantAvailability: jest.fn(async () => mockAvailability),
   getMyClinicSummary: jest.fn(async () => ({ clinicName: 'Advance Dental', city: 'Pune' })),
   searchConsultants: jest.fn(async () => mockRows),
   getConsultantPublic: jest.fn(async () => ({
@@ -152,6 +158,28 @@ describe('Consultant Profile', () => {
     await act(async () => fireEvent.press(view.getByText('Services')));
     expect(view.getByText('Root canal treatment')).toBeTruthy();
     expect(view.getByText('Re-RCT')).toBeTruthy();
+  });
+
+  it('About shows weekly hours and days off', async () => {
+    mockAvailability = {
+      hours: [
+        { weekday: 3, start_minute: 1020, end_minute: 1200 },
+        { weekday: 1, start_minute: 1020, end_minute: 1200 },
+      ],
+      time_off: ['2099-12-24'],
+    };
+    const view = await mount('/clinic-search/c1');
+    await waitFor(() => expect(view.getByText('Availability')).toBeTruthy());
+    expect(view.getByText('Mon, Wed')).toBeTruthy();
+    expect(view.getByText('5:00 PM – 8:00 PM')).toBeTruthy();
+    expect(view.getByText(/^Away: .* 24 Dec$/)).toBeTruthy();
+    mockAvailability = { hours: [], time_off: [] };
+  });
+
+  it('hides Availability when the specialist set none', async () => {
+    const view = await mount('/clinic-search/c1');
+    await waitFor(() => expect(view.getByText('Clinical Focus')).toBeTruthy());
+    expect(view.queryByText('Availability')).toBeNull();
   });
 
   it('Save in the action bar bookmarks the specialist', async () => {

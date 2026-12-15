@@ -1,4 +1,4 @@
-import { getConsultantPublic, type ConsultantPublicProfile } from '@dc/shared';
+import { getConsultantAvailability, getConsultantPublic, type ConsultantPublicProfile } from '@dc/shared';
 import { BookmarkIcon as BookmarkBold } from '@solar-icons/react-native/bold/bookmark';
 import { StarIcon as StarBold } from '@solar-icons/react-native/bold/star';
 import { VerifiedCheckIcon } from '@solar-icons/react-native/bold/verified-check';
@@ -11,6 +11,7 @@ import { StarIcon } from '@solar-icons/react-native/linear/star';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { AvailabilitySection } from '@/components/availability';
 import { useAsyncValue } from '@/components/home';
 import { ModeChips, NearbyNowBadge, offersOnSite, useSavedToggle } from '@/components/discovery';
 import { Avatar } from '@/components/profile';
@@ -78,6 +79,10 @@ type Tab = 'about' | 'services';
 function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProfile }) {
   const { saved, error, toggle } = useSavedToggle(c.id, c.is_saved);
   const [tab, setTab] = useState<Tab>('about');
+  // Optional extra: the profile still shows if this fails.
+  const { value: availability } = useAsyncValue(() =>
+    supabase ? getConsultantAvailability(supabase, c.id) : Promise.resolve(null),
+  );
 
   const detail = [c.qualifications, c.experience_years != null ? `${c.experience_years} yrs exp` : null]
     .filter(Boolean)
@@ -152,7 +157,12 @@ function ConsultantProfile({ consultant: c }: { consultant: ConsultantPublicProf
             ))}
           </View>
 
-          {tab === 'about' ? <AboutPanel c={c} /> : <ServicesPanel services={c.services} />}
+          {tab === 'about' ? (
+            <View className="gap-gutter-lg">
+              <AboutPanel c={c} />
+              <AvailabilitySection availability={availability} />
+            </View>
+          ) : <ServicesPanel services={c.services} />}
         </View>
       </ScrollView>
 

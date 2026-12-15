@@ -3,7 +3,7 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import React from 'react';
 import { Text } from 'react-native';
-import { formatTime, type ConsultationView, type RequestReaction } from '@dc/shared';
+import { toDateKey, formatTime, type ConsultationView, type RequestReaction } from '@dc/shared';
 import * as shared from '@dc/shared';
 import ClinicRequestsLayout from '@/app/(clinic)/clinic-requests/_layout';
 import ConsultationDetailsScreen from '@/app/(clinic)/clinic-requests/[id]';
@@ -78,8 +78,14 @@ jest.mock('@/lib/case-images', () => ({
   uploadCaseImages: jest.fn(async (imgs: unknown[]) => imgs.map((_, i) => `cases/cl/${i}.jpg`)),
   fetchCaseAttachments: jest.fn(async () => []),
 }));
+let mockAvailability: { hours: { weekday: number; start_minute: number; end_minute: number }[]; time_off: string[] } = {
+  hours: [],
+  time_off: [],
+};
+
 jest.mock('@dc/shared', () => ({
   ...(jest.requireActual('@dc/shared') as object),
+  getConsultantAvailability: jest.fn(async () => mockAvailability),
   listMyConsultations: jest.fn(async () => mockRows),
   getConsultation: jest.fn(async (_c: unknown, id: string) => mockRows.find((r) => r.id === id) ?? null),
   cancelConsultation: jest.fn(async () => {}),
@@ -263,6 +269,28 @@ describe('New Consultation Request', () => {
       specialty: 'Endodontist',
       expiresInHours: null,
     });
+  });
+
+  it('direct request: hints when the time is outside the specialist’s hours (never blocks)', async () => {
+    // Only 12:00–12:30 AM every day, so any offered slot is outside.
+    mockAvailability = { hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start_minute: 0, end_minute: 30 })), time_off: [] };
+    const view = await mount('/clinic-requests/new?consultantId=sp1');
+    await waitFor(() => expect(view.getByText('Sending to')).toBeTruthy());
+    expect(view.queryByText(/usual hours/)).toBeNull();
+    await pickFirstSlot(view);
+    expect(view.getByText('Outside Dr. Rahul Mehta’s usual hours. They may propose another time.')).toBeTruthy();
+    mockAvailability = { hours: [], time_off: [] };
+  });
+
+  it('direct request: says when the specialist is away that day', async () => {
+    const now = new Date();
+    const slot = slotOptions(dateOptions(now)[0]!, now)[0]!;
+    mockAvailability = { hours: [], time_off: [toDateKey(slot)] };
+    const view = await mount('/clinic-requests/new?consultantId=sp1');
+    await waitFor(() => expect(view.getByText('Sending to')).toBeTruthy());
+    await pickFirstSlot(view);
+    expect(view.getByText('Dr. Rahul Mehta is away that day.')).toBeTruthy();
+    mockAvailability = { hours: [], time_off: [] };
   });
 
   it('shows the server error and stays on the form', async () => {

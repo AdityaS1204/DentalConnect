@@ -1,5 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  availabilityHint,
+  getConsultantAvailability,
+  type ConsultantAvailability,
   CONSULTATION_TREATMENTS,
   DEFAULT_EXPIRY_HOURS,
   consultationRequestSchema,
@@ -35,19 +38,24 @@ const MODE_OF: Record<string, ConsultationMode> = {
 interface Prefill {
   address: string;
   consultant: ConsultantPublicProfile | null;
+  /** Direct requests only; null when not loaded (the hint is optional). */
+  availability: ConsultantAvailability | null;
 }
 
 /** Stitch "Consultation Request Form". `?consultantId=` makes it a direct request. */
 export default function NewConsultationRoute() {
   const { consultantId } = useLocalSearchParams<{ consultantId?: string }>();
   const { value, isLoading } = useAsyncValue<Prefill>(async () => {
-    if (!supabase) return { address: '', consultant: null };
-    const [clinic, consultant] = await Promise.all([
+    if (!supabase) return { address: '', consultant: null, availability: null };
+    const [clinic, consultant, availability] = await Promise.all([
       getMyClinicProfile(supabase),
       consultantId ? getConsultantPublic(supabase, consultantId) : Promise.resolve(null),
+      consultantId
+        ? getConsultantAvailability(supabase, consultantId).catch(() => null)
+        : Promise.resolve(null),
     ]);
     const address = clinic ? [clinic.clinic_name, clinic.address, clinic.city].filter(Boolean).join(', ') : '';
-    return { address, consultant };
+    return { address, consultant, availability };
   });
 
   if (isLoading || !value) {
@@ -63,7 +71,7 @@ export default function NewConsultationRoute() {
   return <RequestForm prefill={value} />;
 }
 
-function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill }) {
+function RequestForm({ prefill: { address, consultant, availability } }: { prefill: Prefill }) {
   // Direct requests: only the specialist's own specialty and modes.
   const treatments = consultant?.specialty
     ? CONSULTATION_TREATMENTS.filter((t) => t.specialty === consultant.specialty)
@@ -181,7 +189,10 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
               control={control}
               name="preferredAt"
               render={({ field: { onChange, value } }) => (
-                <DateTimeField value={value} onChange={onChange} error={errors.preferredAt?.message} />
+                <View className="gap-gutter-xs">
+                  <DateTimeField value={value} onChange={onChange} error={errors.preferredAt?.message} />
+                  <AvailabilityHint consultant={consultant} availability={availability} at={value} />
+                </View>
               )}
             />
             {consultant ? null : (
@@ -235,6 +246,28 @@ function RequestForm({ prefill: { address, consultant } }: { prefill: Prefill })
         <Button label="Send Consultation Request" size="md" loading={sending} onPress={() => void onSubmit()} />
       </View>
     </ScreenContainer>
+  );
+}
+
+/** Soft note under the date for direct requests; never blocks sending. */
+function AvailabilityHint({
+  consultant,
+  availability,
+  at,
+}: {
+  consultant: ConsultantPublicProfile | null;
+  availability: ConsultantAvailability | null;
+  at: Date | undefined;
+}) {
+  if (!consultant || !availability || !at) return null;
+  const hint = availabilityHint(availability, at);
+  if (!hint) return null;
+  return (
+    <Text className="font-body text-body-sm text-warning">
+      {hint === 'away'
+        ? `${consultant.full_name} is away that day.`
+        : `Outside ${consultant.full_name}’s usual hours. They may propose another time.`}
+    </Text>
   );
 }
 
