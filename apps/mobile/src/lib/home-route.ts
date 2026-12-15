@@ -1,6 +1,6 @@
 import type { ProfileRow } from '@dc/shared';
 
-export type HomeHref = '/login' | '/status' | '/clinic-dashboard' | '/consultant-dashboard';
+export type HomeHref = '/welcome' | '/status' | '/clinic-dashboard' | '/consultant-dashboard';
 
 /**
  * Where `/` should send the user for their auth state. Mirrors the
@@ -11,7 +11,7 @@ export function homeHrefFor(
   authed: boolean,
   profile: Pick<ProfileRow, 'role' | 'status'> | null,
 ): HomeHref {
-  if (!authed) return '/login';
+  if (!authed) return '/welcome';
   if (profile?.status !== 'verified') return '/status';
   return profile.role === 'clinic' ? '/clinic-dashboard' : '/consultant-dashboard';
 }

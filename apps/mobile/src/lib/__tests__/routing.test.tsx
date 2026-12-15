@@ -64,6 +64,7 @@ const routes = {
   _layout: RootNavigator,
   index: Index,
   '(auth)/_layout': Group,
+  '(auth)/welcome': S('WELCOME'),
   '(auth)/login': S('LOGIN'),
   '(auth)/consultant-register': S('REGISTER'),
   '(pending)/_layout': Group,
@@ -80,7 +81,7 @@ const mount = async () => {
   view = await renderRouter(routes, { initialUrl: '/' });
 };
 const visible = () =>
-  ['LOGIN', 'REGISTER', 'PENDING', 'CLINIC_DASH', 'CONSULTANT_DASH'].find((t) =>
+  ['WELCOME', 'LOGIN', 'REGISTER', 'PENDING', 'CLINIC_DASH', 'CONSULTANT_DASH'].find((t) =>
     view.queryByText(t),
   ) ?? `UNMATCHED (path=${view.getPathname()})`;
 
@@ -89,8 +90,10 @@ describe('root routing', () => {
     state = { authed: false, profile: null };
   });
 
-  it('signed out: / shows login', async () => {
+  it('signed out: / shows welcome, Get Started reaches login', async () => {
     await mount();
+    expect(visible()).toBe('WELCOME');
+    await act(async () => router.push('/login'));
     expect(visible()).toBe('LOGIN');
   });
 
@@ -118,11 +121,11 @@ describe('root routing', () => {
     expect(visible()).toBe(expected);
   });
 
-  it('sign-out from a dashboard returns to login', async () => {
+  it('sign-out from a dashboard returns to welcome', async () => {
     state = { authed: true, profile: { role: 'clinic', status: 'verified' } };
     await mount();
     expect(visible()).toBe('CLINIC_DASH');
     await act(async () => setState({ authed: false, profile: null }));
-    expect(visible()).toBe('LOGIN');
+    expect(visible()).toBe('WELCOME');
   });
 });
