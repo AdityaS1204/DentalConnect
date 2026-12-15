@@ -68,6 +68,24 @@ export type ConsultantProfileRow = {
 };
 
 /** "Available now" live location; written only via the set_my_presence RPC. */
+/** One weekly recurring slot. Minutes from local midnight; weekday Sun=0. */
+export type WeeklyHoursRow = {
+  id: string;
+  consultant_id: string;
+  weekday: number;
+  start_minute: number;
+  end_minute: number;
+  created_at: string;
+};
+
+export type TimeOffRow = { consultant_id: string; off_date: string };
+
+/** Clinic-facing availability (get_consultant_availability). `time_off` = YYYY-MM-DD, today on. */
+export type ConsultantAvailability = {
+  hours: Pick<WeeklyHoursRow, 'weekday' | 'start_minute' | 'end_minute'>[];
+  time_off: string[];
+};
+
 export type ConsultantPresenceRow = {
   consultant_id: string;
   available: boolean;
@@ -331,6 +349,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      consultant_weekly_hours: {
+        Row: WeeklyHoursRow;
+        Insert: { consultant_id: string; weekday: number; start_minute: number; end_minute: number };
+        Update: { weekday?: number; start_minute?: number; end_minute?: number };
+        Relationships: [];
+      };
+      consultant_time_off: {
+        Row: TimeOffRow;
+        Insert: TimeOffRow;
+        Update: never;
+        Relationships: [];
+      };
       saved_consultants: {
         Row: SavedConsultantRow;
         Insert: { clinic_id: string; consultant_id: string; created_at?: string };
@@ -424,6 +454,10 @@ export type Database = {
       admin_get_request: { Args: { p_id: string }; Returns: AdminRequestDetail[] };
       admin_request_reactions: { Args: { p_id: string }; Returns: AdminRequestReaction[] };
       admin_close_request: { Args: { p_id: string; p_note: string }; Returns: undefined };
+      get_consultant_availability: {
+        Args: { p_consultant_id: string };
+        Returns: ConsultantAvailability;
+      };
       set_my_presence: {
         Args: { p_available: boolean; p_latitude?: number | null; p_longitude?: number | null };
         Returns: ConsultantPresenceRow;
