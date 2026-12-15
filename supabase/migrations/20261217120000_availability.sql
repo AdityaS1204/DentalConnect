@@ -77,7 +77,8 @@ create policy consultant_time_off_own on public.consultant_time_off
 grant select, insert, update, delete on table public.consultant_weekly_hours to authenticated;
 grant select, insert, delete on table public.consultant_time_off to authenticated;
 
--- Clinic-facing read: verified specialists only, upcoming time off only.
+-- Clinic-facing read: verified clinics (or the specialist themself) see a
+-- verified specialist's hours and upcoming days off. "Today" is India time.
 create or replace function public.get_consultant_availability(p_consultant_id uuid)
 returns jsonb
 language sql
@@ -86,10 +87,19 @@ security definer
 set search_path = public
 as $$
   select case
-    when auth.uid() is null or not exists (
-      select 1 from public.profiles p
-      where p.id = p_consultant_id and p.role = 'consultant' and p.status = 'verified'
-    ) then jsonb_build_object('hours', '[]'::jsonb, 'time_off', '[]'::jsonb)
+    when auth.uid() is null
+      or not exists (
+        select 1 from public.profiles p
+        where p.id = p_consultant_id and p.role = 'consultant' and p.status = 'verified'
+      )
+      or (
+        auth.uid() <> p_consultant_id
+        and not exists (
+          select 1 from public.profiles me
+          where me.id = auth.uid() and me.role = 'clinic' and me.status = 'verified'
+        )
+      )
+    then jsonb_build_object('hours', '[]'::jsonb, 'time_off', '[]'::jsonb)
     else jsonb_build_object(
       'hours', coalesce((
         select jsonb_agg(jsonb_build_object(
@@ -100,7 +110,7 @@ as $$
       'time_off', coalesce((
         select jsonb_agg(t.off_date order by t.off_date)
         from public.consultant_time_off t
-        where t.consultant_id = p_consultant_id and t.off_date >= current_date), '[]'::jsonb)
+        where t.consultant_id = p_consultant_id and t.off_date >= (now() at time zone 'Asia/Kolkata')::date), '[]'::jsonb)
     )
   end;
 $$;

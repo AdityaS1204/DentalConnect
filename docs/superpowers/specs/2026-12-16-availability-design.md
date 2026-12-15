@@ -34,8 +34,9 @@ PRD §2.2 "Manage availability", §4.5 "Available days / time slots".
 - `consultant_time_off(consultant_id, off_date date, primary key both)`.
 - RLS: a specialist reads/writes only own rows; explicit grants to
   `authenticated`. Clinics read through security-definer RPC
-  `get_consultant_availability(p_consultant_id)` (verified specialists only;
-  returns hours + time off from today on).
+  `get_consultant_availability(p_consultant_id)` (verified specialists only,
+  readable by verified clinics or the specialist themself; time off from today
+  on, "today" in India time).
 - Times are wall-clock local time (all users in India); no tz conversion.
 
 **Specialist tab (`consultant-availability`):** Stitch layout.
@@ -51,7 +52,7 @@ PRD §2.2 "Manage availability", §4.5 "Available days / time slots".
 
 **Clinic side:**
 - Public profile (`clinic-search/[id]`): "Availability" section — hours grouped
-  by day ("Mon, Wed · 5–8 PM"), "Away: 24 Dec, 25 Dec"; hidden when none set.
+  by day ("Mon, Wed · 5–8 PM"), "Away: 24 Dec, 25 Dec"; hidden when neither hours nor days off are set (days off alone still show, and still trigger the "away" hint).
 - Request form (`clinic-requests/new`, direct only): under the date field, a
   warning-coloured hint "Outside Dr X's usual hours" / "Dr X is away that day".
   Never blocks.

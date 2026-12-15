@@ -24,7 +24,15 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { DayOffSheet, formatDayOff, HoursSheet, type HoursDraft } from '@/components/availability';
 import { useLiveValue } from '@/components/consultations';
 import { ContextualHeader } from '@/components/profile';
-import { Button, FormError, runWithUndo, ScreenContainer, showToast, SkeletonList } from '@/components/ui';
+import {
+  Button,
+  flushPendingUndo,
+  FormError,
+  runWithUndo,
+  ScreenContainer,
+  showToast,
+  SkeletonList,
+} from '@/components/ui';
 import { toErrorMessage } from '@/lib/error-message';
 import { selectHaptic } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
@@ -81,6 +89,8 @@ export default function ConsultantAvailabilityScreen() {
   };
 
   const saveHours = async (weekdays: number[], start: number, end: number) => {
+    // A removal still in its Undo window must reach the server first.
+    await flushPendingUndo();
     if (sheet.initial) await updateWeeklyHours(supabase!, sheet.initial.id, { weekday: weekdays[0], start, end });
     else await addWeeklyHours(supabase!, weekdays, start, end);
     await reload();
@@ -105,6 +115,7 @@ export default function ConsultantAvailabilityScreen() {
 
   const addDayOff = async (date: string) => {
     try {
+      await flushPendingUndo();
       await addTimeOff(supabase!, date);
       await reload();
     } catch (e) {
@@ -244,13 +255,13 @@ export default function ConsultantAvailabilityScreen() {
       <HoursSheet
         visible={sheet.open}
         initial={sheet.initial}
-        existing={value?.hours ?? []}
+        existing={hours}
         onClose={() => setSheet({ open: false })}
         onSave={saveHours}
       />
       <DayOffSheet
         visible={dayOffOpen}
-        taken={value?.timeOff ?? []}
+        taken={timeOff}
         onClose={() => setDayOffOpen(false)}
         onPick={(d) => void addDayOff(d)}
       />

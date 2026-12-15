@@ -23,9 +23,18 @@ jest.mock('@dc/shared', () => ({
     timeOff: ['2099-12-24'],
   })),
   updateMyConsultantProfile: jest.fn(async () => ({})),
+  deleteWeeklyHours: jest.fn(async () => {
+    mockOrder.push('delete');
+  }),
+  addWeeklyHours: jest.fn(async () => {
+    mockOrder.push('add');
+  }),
 }));
 
+let mockOrder: string[] = [];
+
 const update = shared.updateMyConsultantProfile as unknown as jest.Mock;
+const add = shared.addWeeklyHours as unknown as jest.Mock;
 
 const mount = () =>
   renderRouter(
@@ -40,6 +49,8 @@ describe('Specialist Availability tab', () => {
   afterEach(() => {
     hideToast();
     update.mockClear();
+    add.mockClear();
+    mockOrder = [];
     mockModes = ['Online case consultation'];
   });
 
@@ -67,5 +78,23 @@ describe('Specialist Availability tab', () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({}, { consultation_modes: ['Online case consultation', 'On-site clinic visit'] }),
     );
+  });
+
+  it('a just-deleted slot does not block adding a corrected one', async () => {
+    const view = await mount();
+    await waitFor(() => expect(view.getByText('Every Mon')).toBeTruthy());
+    await fireEvent.press(view.getByLabelText('Delete Mon slot'));
+    expect(view.queryByText('Every Mon')).toBeNull();
+
+    await fireEvent.press(view.getByText('Add Time Slot'));
+    await fireEvent.press(view.getByLabelText('Mon'));
+    await fireEvent.press(view.getByLabelText('Start 5:00 PM'));
+    await fireEvent.press(view.getByLabelText('End 9:00 PM'));
+    await fireEvent.press(view.getByText('Save'));
+
+    expect(view.queryByText('Mon already has a slot at this time')).toBeNull();
+    await waitFor(() => expect(add).toHaveBeenCalledWith({}, [1], 1020, 1260));
+    // The pending delete is committed first, so the server sees no overlap.
+    expect(mockOrder).toEqual(['delete', 'add']);
   });
 });
