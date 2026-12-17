@@ -9,6 +9,7 @@ import {
   groupHoursForDisplay,
   sortHours,
   toDateKey,
+  updateWeeklyHours,
 } from '../availability';
 import type { DentalConnectClient } from '../../client';
 
@@ -137,9 +138,19 @@ describe('data functions', () => {
       { consultant_id: 's1', weekday: 3, start_minute: 1020, end_minute: 1200 },
     ]);
   });
-  it('addWeeklyHours surfaces the overlap error', async () => {
-    const { client } = makeClient({ error: { message: 'This time overlaps another slot on the same day', code: '23P01' } });
-    await expect(addWeeklyHours(client, [1], 1020, 1200)).rejects.toMatchObject({ code: '23P01' });
+  it('turns the database overlap error into a readable message when adding or editing', async () => {
+    const raw = {
+      message: 'conflicting key value violates exclusion constraint "consultant_weekly_hours_no_overlap"',
+      code: '23P01',
+    };
+    const readable = { message: 'This time overlaps another slot on the same day', code: '23P01' };
+    const { client } = makeClient({ error: raw });
+    await expect(addWeeklyHours(client, [1], 1020, 1200)).rejects.toMatchObject(readable);
+    await expect(updateWeeklyHours(client, 'mon', { weekday: 1, start: 1020, end: 1200 })).rejects.toMatchObject(readable);
+  });
+  it('leaves other save errors unchanged', async () => {
+    const { client } = makeClient({ error: { message: 'permission denied', code: '42501' } });
+    await expect(addWeeklyHours(client, [1], 1020, 1200)).rejects.toMatchObject({ message: 'permission denied', code: '42501' });
   });
   it('addTimeOff treats an existing day off as success', async () => {
     const { client } = makeClient({ error: { message: 'duplicate key', code: '23505' } });

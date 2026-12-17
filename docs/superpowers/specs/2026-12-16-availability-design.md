@@ -30,7 +30,8 @@ PRD §2.2 "Manage availability", §4.5 "Available days / time slots".
 **Data (migration `20261217120000_availability.sql`):**
 - `consultant_weekly_hours(id, consultant_id → profiles, weekday smallint 0–6
   (Sun=0), start_minute, end_minute)`; check `0 ≤ start < end ≤ 1440`, end-start
-  ≥ 30; overlap on the same weekday rejected by a trigger.
+  ≥ 30; overlap on the same weekday rejected by an exclusion
+  constraint (migration `20261218120000_availability_no_overlap.sql`).
 - `consultant_time_off(consultant_id, off_date date, primary key both)`.
 - RLS: a specialist reads/writes only own rows; explicit grants to
   `authenticated`. Clinics read through security-definer RPC

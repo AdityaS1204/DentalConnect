@@ -7,6 +7,7 @@ export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] a
 type Hours = Pick<WeeklyHoursRow, 'weekday' | 'start_minute' | 'end_minute'>;
 
 const UNIQUE_VIOLATION = '23505';
+const EXCLUSION_VIOLATION = '23P01';
 
 /** Minutes from midnight → "5:30 PM" (1440 reads as midnight). */
 export function formatMinutes(minutes: number): string {
@@ -108,6 +109,13 @@ export async function getMyAvailability(
   };
 }
 
+/** The no-overlap constraint reports raw database text; say it in plain words. */
+function weeklyHoursError(error: { message: string; code?: string }) {
+  return error.code === EXCLUSION_VIOLATION
+    ? { ...error, message: 'This time overlaps another slot on the same day' }
+    : error;
+}
+
 export async function addWeeklyHours(
   client: DentalConnectClient,
   weekdays: number[],
@@ -118,7 +126,7 @@ export async function addWeeklyHours(
   const { error } = await client
     .from('consultant_weekly_hours')
     .insert(weekdays.map((weekday) => ({ consultant_id: uid, weekday, start_minute: start, end_minute: end })));
-  if (error) throw error;
+  if (error) throw weeklyHoursError(error);
 }
 
 export async function updateWeeklyHours(
@@ -130,7 +138,7 @@ export async function updateWeeklyHours(
     .from('consultant_weekly_hours')
     .update({ weekday: v.weekday, start_minute: v.start, end_minute: v.end })
     .eq('id', id);
-  if (error) throw error;
+  if (error) throw weeklyHoursError(error);
 }
 
 export async function deleteWeeklyHours(client: DentalConnectClient, id: string): Promise<void> {
